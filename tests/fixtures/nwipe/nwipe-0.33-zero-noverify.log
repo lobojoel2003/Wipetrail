@@ -1,0 +1,44 @@
+[2026/12/17 02:49:21] warning: /dev/loop1 USB bridge, no pass-through support
+[2026/12/17 02:49:21]  notice: Found /dev/loop1, VIRT, Loopback device,  33 MB, S/N=
+[2026/12/17 02:49:21] warning: nwipe_log_sysinfo(): dmidecode failed, "dmidecode -s bios-version" exit status = 1
+[2026/12/17 02:49:21]  notice: Opened entropy source '/dev/urandom'.
+[2026/12/17 02:49:21] warning: modprobe command not found. Install kmod package (modprobe)) !
+[2026/12/17 02:49:21] warning: Most temperature monitoring may be unavailable as module drivetemp
+[2026/12/17 02:49:21] warning: could not be loaded. drivetemp is not available on kernels < v5.5
+[2026/12/17 02:49:21]  notice: hwmon: Module drivetemp loaded, drive temperatures available
+[2026/12/17 02:49:21]  notice: Program options are set as follows...
+[2026/12/17 02:49:21]  notice:   autonuke = 1 (on)
+[2026/12/17 02:49:21]  notice:   autopoweroff = 0 (off)
+[2026/12/17 02:49:21]  notice:   do not perform a final blank pass
+[2026/12/17 02:49:21]  notice:   do not wait for a key before exiting
+[2026/12/17 02:49:21]  notice:   do not show GUI interface
+[2026/12/17 02:49:21]  notice:   banner   = nwipe 0.33
+[2026/12/17 02:49:21]  notice:   prng     = Isaac64
+[2026/12/17 02:49:21]  notice:   method   = Fill With Zeros
+[2026/12/17 02:49:21]  notice:   quiet    = 0
+[2026/12/17 02:49:21]  notice:   rounds   = 1
+[2026/12/17 02:49:21]  notice:   sync     = 100000
+[2026/12/17 02:49:21]  notice:   verify   = 0 (off)
+[2026/12/17 02:49:21]  notice: /dev/loop1, sect/blk/dev 512/4096/33554432
+[2026/12/17 02:49:21]  notice: Invoking method 'Fill With Zeros' on /dev/loop1
+[2026/12/17 02:49:21]  notice: Starting round 1 of 1 on /dev/loop1
+[2026/12/17 02:49:21]  notice: Starting pass 1/1, round 1/1, on /dev/loop1
+[2026/12/17 02:49:21]  notice: 33554432 bytes written to /dev/loop1
+[2026/12/17 02:49:21]  notice: Finished pass 1/1, round 1/1, on /dev/loop1
+[2026/12/17 02:49:21]  notice: Finished final round 1 of 1 on /dev/loop1
+
+******************************** Error Summary *********************************
+!   Device | Pass Errors | Verifications Errors | Fdatasync I\O Errors
+--------------------------------------------------------------------------------
+     loop1 |           0 |                    0 |                    0
+********************************************************************************
+
+********************************* Drive Status *********************************
+!   Device | Status | Thru-put | HH:MM:SS | Model/Serial Number
+--------------------------------------------------------------------------------
+     loop1 | Erased |   0 B/s | 00:00:00 | Loopback device/
+--------------------------------------------------------------------------------
+[2026/12/17 02:49:23] Total Throughput   0 B/s, Fill With Zeros, 1R+NB+NV
+********************************************************************************
+
+[2026/12/17 02:49:23]    info: Nwipe successfully completed. See summary table for details.

@@ -1,0 +1,42 @@
+[2026/12/17 02:49:23] warning: /dev/loop2 USB bridge, no pass-through support
+[2026/12/17 02:49:23]  notice: Found /dev/loop2, VIRT, Loopback device,   2 GB, S/N=
+[2026/12/17 02:49:23] warning: nwipe_log_sysinfo(): dmidecode failed, "dmidecode -s bios-version" exit status = 1
+[2026/12/17 02:49:23]  notice: Opened entropy source '/dev/urandom'.
+[2026/12/17 02:49:23] warning: modprobe command not found. Install kmod package (modprobe)) !
+[2026/12/17 02:49:23] warning: Most temperature monitoring may be unavailable as module drivetemp
+[2026/12/17 02:49:23] warning: could not be loaded. drivetemp is not available on kernels < v5.5
+[2026/12/17 02:49:23]  notice: hwmon: Module drivetemp loaded, drive temperatures available
+[2026/12/17 02:49:23]  notice: Program options are set as follows...
+[2026/12/17 02:49:23]  notice:   autonuke = 1 (on)
+[2026/12/17 02:49:23]  notice:   autopoweroff = 0 (off)
+[2026/12/17 02:49:23]  notice:   do not wait for a key before exiting
+[2026/12/17 02:49:23]  notice:   do not show GUI interface
+[2026/12/17 02:49:23]  notice:   banner   = nwipe 0.33
+[2026/12/17 02:49:23]  notice:   prng     = Isaac64
+[2026/12/17 02:49:23]  notice:   method   = Gutmann Wipe
+[2026/12/17 02:49:23]  notice:   quiet    = 0
+[2026/12/17 02:49:23]  notice:   rounds   = 1
+[2026/12/17 02:49:23]  notice:   sync     = 100000
+[2026/12/17 02:49:23]  notice:   verify   = 1 (last pass)
+[2026/12/17 02:49:23]  notice: /dev/loop2, sect/blk/dev 512/4096/2147483648
+[2026/12/17 02:49:23]  notice: Invoking method 'Gutmann Wipe' on /dev/loop2
+[2026/12/17 02:49:23]  notice: Starting round 1 of 1 on /dev/loop2
+[2026/12/17 02:49:23]  notice: Starting pass 1/35, round 1/1, on /dev/loop2
+[2026/12/17 02:49:23]  notice: Initialising ISAAC-64 prng
+[2026/12/17 02:49:23]  notice: prng stream is active
+
+******************************** Error Summary *********************************
+!   Device | Pass Errors | Verifications Errors | Fdatasync I\O Errors
+--------------------------------------------------------------------------------
+     loop2 |           0 |                    0 |                    0
+********************************************************************************
+
+********************************* Drive Status *********************************
+!   Device | Status | Thru-put | HH:MM:SS | Model/Serial Number
+--------------------------------------------------------------------------------
+!    loop2 |UABORTED|   0 B/s | 00:00:05 | Loopback device/
+--------------------------------------------------------------------------------
+[2026/12/17 02:49:28] Total Throughput   0 B/s, Gutmann Wipe, 1R+B+VL
+********************************************************************************
+
+[2026/12/17 02:49:28]    info: Nwipe was aborted by the user. Check the summary table for the drive status.

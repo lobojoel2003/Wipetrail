@@ -1,0 +1,57 @@
+[2026/12/17 02:49:03] warning: /dev/loop0 USB bridge, no pass-through support
+[2026/12/17 02:49:03]  notice: Found /dev/loop0, VIRT, Loopback device,  67 MB, S/N=
+[2026/12/17 02:49:03] warning: nwipe_log_sysinfo(): dmidecode failed, "dmidecode -s bios-version" exit status = 1
+[2026/12/17 02:49:03]  notice: Opened entropy source '/dev/urandom'.
+[2026/12/17 02:49:03] warning: modprobe command not found. Install kmod package (modprobe)) !
+[2026/12/17 02:49:03] warning: Most temperature monitoring may be unavailable as module drivetemp
+[2026/12/17 02:49:03] warning: could not be loaded. drivetemp is not available on kernels < v5.5
+[2026/12/17 02:49:03]  notice: hwmon: Module drivetemp loaded, drive temperatures available
+[2026/12/17 02:49:03]  notice: Program options are set as follows...
+[2026/12/17 02:49:03]  notice:   autonuke = 1 (on)
+[2026/12/17 02:49:03]  notice:   autopoweroff = 0 (off)
+[2026/12/17 02:49:03]  notice:   do not wait for a key before exiting
+[2026/12/17 02:49:03]  notice:   do not show GUI interface
+[2026/12/17 02:49:03]  notice:   banner   = nwipe 0.33
+[2026/12/17 02:49:03]  notice:   prng     = Isaac64
+[2026/12/17 02:49:03]  notice:   method   = DoD Short
+[2026/12/17 02:49:03]  notice:   quiet    = 0
+[2026/12/17 02:49:03]  notice:   rounds   = 1
+[2026/12/17 02:49:03]  notice:   sync     = 100000
+[2026/12/17 02:49:03]  notice:   verify   = 1 (last pass)
+[2026/12/17 02:49:03]  notice: /dev/loop0, sect/blk/dev 512/4096/67108864
+[2026/12/17 02:49:03]  notice: Invoking method 'DoD Short' on /dev/loop0
+[2026/12/17 02:49:03]  notice: Starting round 1 of 1 on /dev/loop0
+[2026/12/17 02:49:03]  notice: Starting pass 1/3, round 1/1, on /dev/loop0
+[2026/12/17 02:49:04]  notice: 67108864 bytes written to /dev/loop0
+[2026/12/17 02:49:04]  notice: Finished pass 1/3, round 1/1, on /dev/loop0
+[2026/12/17 02:49:04]  notice: Starting pass 2/3, round 1/1, on /dev/loop0
+[2026/12/17 02:49:04]  notice: 67108864 bytes written to /dev/loop0
+[2026/12/17 02:49:04]  notice: Finished pass 2/3, round 1/1, on /dev/loop0
+[2026/12/17 02:49:04]  notice: Starting pass 3/3, round 1/1, on /dev/loop0
+[2026/12/17 02:49:04]  notice: Initialising ISAAC-64 prng
+[2026/12/17 02:49:04]  notice: prng stream is active
+[2026/12/17 02:49:04]  notice: 67108864 bytes written to /dev/loop0
+[2026/12/17 02:49:04]  notice: Finished pass 3/3, round 1/1, on /dev/loop0
+[2026/12/17 02:49:04]  notice: Finished final round 1 of 1 on /dev/loop0
+[2026/12/17 02:49:04]  notice: Blanking device /dev/loop0
+[2026/12/17 02:49:04]  notice: 67108864 bytes written to /dev/loop0
+[2026/12/17 02:49:04]  notice: Verifying that /dev/loop0 is empty.
+[2026/12/17 02:49:04]  notice: 67108864 bytes read from /dev/loop0
+[2026/12/17 02:49:04]  notice: [SUCCESS] Verified that /dev/loop0 is empty.
+[2026/12/17 02:49:04]  notice: [SUCCESS] Blanked device /dev/loop0
+
+******************************** Error Summary *********************************
+!   Device | Pass Errors | Verifications Errors | Fdatasync I\O Errors
+--------------------------------------------------------------------------------
+     loop0 |           0 |                    0 |                    0
+********************************************************************************
+
+********************************* Drive Status *********************************
+!   Device | Status | Thru-put | HH:MM:SS | Model/Serial Number
+--------------------------------------------------------------------------------
+     loop0 | Erased |   0 B/s | 00:00:01 | Loopback device/
+--------------------------------------------------------------------------------
+[2026/12/17 02:49:06] Total Throughput   0 B/s, DoD Short, 1R+B+VL
+********************************************************************************
+
+[2026/12/17 02:49:06]    info: Nwipe successfully completed. See summary table for details.
