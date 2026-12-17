@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in Wipetrail does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out donor names, serial numbers and anything about recipients.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Wipetrail version
+      description: Shown in the page footer, e.g. "v1.0.0 · build 42 · 0123456"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Intake and scanning, ShredOS agent and nwipe logs, Testing and grading, Handoff, Certificates and verification, Reports and maps, Installation, Other]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Server logs, or `wipetrail-agent` output. An nwipe log helps for parser problems (remove serials if needed).
+      render: text

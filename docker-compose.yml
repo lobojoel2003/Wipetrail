@@ -1,0 +1,40 @@
+# Wipetrail with PostgreSQL. Quick start:
+#   cp .env.example .env            # then edit it
+#   mkdir -p keys && docker compose run --rm --no-deps web python manage.py wipetrail_keygen > keys/signing.pem
+#   docker compose up -d
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wipetrail
+      POSTGRES_USER: wipetrail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wipetrail}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wipetrail -d wipetrail"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    image: ghcr.io/lobojoel2003/wipetrail:${WIPETRAIL_TAG:-latest}
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://wipetrail:${POSTGRES_PASSWORD:-wipetrail}@db:5432/wipetrail
+      WIPETRAIL_SIGNING_KEY_FILE: /keys/signing.pem
+    volumes:
+      - ./keys:/keys:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

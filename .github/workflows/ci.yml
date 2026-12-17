@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff
+        run: |
+          ruff check --output-format=github .
+          ruff format --check .
+      - name: ShellCheck
+        run: shellcheck -s sh agent/wipetrail-agent agent/shredos/build-image.sh agent/shredos/overlay/etc/init.d/S99wipetrail docker/entrypoint.sh scripts/package-agent.sh
+      - name: Version is consistent
+        run: python scripts/check_version.py "v$(python -c 'import wipetrail; print(wipetrail.__version__)')"
+
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wipetrail
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/wipetrail
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Shells for the agent tests (dash, busybox)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends dash busybox
+      - run: pip install -r requirements-dev.txt
+      - name: Migrations are up to date
+        run: python manage.py makemigrations --check --dry-run --settings=wipetrail.settings_test
+      - name: Test suite
+        run: pytest --cov --cov-report=term --cov-report=xml --junitxml=junit.xml
+      - name: Upload coverage
+        if: always() && matrix.python == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            coverage.xml
+            junit.xml
+
+  deploy-check:
+    name: Production settings check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: manage.py check --deploy
+        env:
+          DJANGO_SECRET_KEY: ${{ github.run_id }}-not-a-real-secret-but-long-enough-for-the-check-0123456789
+          DJANGO_ALLOWED_HOSTS: wipetrail.example.org
+          DATABASE_URL: sqlite:////tmp/check.sqlite3
+          WIPETRAIL_PUBLIC_URL: https://wipetrail.example.org
+          WIPETRAIL_SSL_REDIRECT: "true"
+          WIPETRAIL_HSTS_SECONDS: "31536000"
+          WIPETRAIL_HSTS_INCLUDE_SUBDOMAINS: "true"
+          WIPETRAIL_HSTS_PRELOAD: "true"
+        run: python manage.py check --deploy --fail-level WARNING
+
+  docker:
+    name: Docker image
+    needs: [lint, test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: wipetrail:ci
+          build-args: |
+            WIPETRAIL_VERSION=edge
+            WIPETRAIL_BUILD_NUMBER=${{ github.run_number }}
+            WIPETRAIL_GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test
+        run: |
+          docker run -d --name wt -p 8000:8000 \
+            -e DJANGO_SECRET_KEY=smoke-test -e DJANGO_ALLOWED_HOSTS=localhost \
+            -e DATABASE_URL=sqlite:////tmp/smoke.sqlite3 wipetrail:ci
+          for _ in $(seq 1 30); do curl -fsS http://localhost:8000/healthz && break; sleep 2; done
+          curl -fsS http://localhost:8000/api/v1/version | tee version.json
+          grep -q '"build_number": "${{ github.run_number }}"' version.json
+          curl -fsS -o /dev/null http://localhost:8000/accounts/login/
+          docker exec wt python manage.py wipetrail_check_custody
+          docker logs wt
+      - name: Publish edge image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          image=ghcr.io/${{ github.repository_owner }}/wipetrail
+          short=$(echo "${{ github.sha }}" | cut -c1-7)
+          docker tag wipetrail:ci "$image:edge"
+          docker tag wipetrail:ci "$image:sha-$short"
+          docker push "$image:edge"
+          docker push "$image:sha-$short"
+
+  package:
+    name: Python package and agent bundle
+    needs: lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install build
+      - run: python -m build
+      - name: Wheel installs and contains the app
+        run: |
+          python -m venv /tmp/wheel-check
+          /tmp/wheel-check/bin/pip install dist/*.whl
+          /tmp/wheel-check/bin/python -c "import wipetrail, wipetrail.geo.maps as m; print(wipetrail.__version__, len(m.world_countries()))"
+      - run: sh scripts/package-agent.sh "$(python -c 'import wipetrail; print(wipetrail.__version__)')" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
