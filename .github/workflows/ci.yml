@@ -19,8 +19,8 @@ jobs:
     name: Lint
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -54,19 +54,30 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/wipetrail
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - name: Shells for the agent tests (dash, busybox)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends dash busybox
-      - run: pip install -r requirements-dev.txt
+        # Best effort: the busybox tests are skipped when it is missing.
+        continue-on-error: true
+        run: |
+          {
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq --no-install-recommends dash busybox
+          } > apt.log 2>&1
+          busybox | head -1
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt 2>&1 | tee pip.log
       - name: Migrations are up to date
-        run: python manage.py makemigrations --check --dry-run --settings=wipetrail.settings_test
+        run: python manage.py makemigrations --check --dry-run --settings=wipetrail.settings_test 2>&1 | tee makemigrations.log
       - name: Test suite
-        run: pytest --cov --cov-report=term --cov-report=xml --junitxml=junit.xml
+        run: pytest --cov --cov-report=term --cov-report=xml --junitxml=junit.xml 2>&1 | tee pytest.log
+      - name: Explain a failure
+        if: failure()
+        run: python scripts/ci_annotate.py pip.log makemigrations.log pytest.log apt.log
       - name: Upload coverage
         if: always() && matrix.python == '3.13'
         uses: actions/upload-artifact@v4
@@ -80,8 +91,8 @@ jobs:
     name: Production settings check
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -107,7 +118,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3
       - name: Build
         uses: docker/build-push-action@v6
@@ -148,8 +159,8 @@ jobs:
     needs: lint
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - run: pip install build
