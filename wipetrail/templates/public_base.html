@@ -1,0 +1,23 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <title>{% block title %}Verify a certificate{% endblock %} · {{ org_name }}</title>
+  <link rel="icon" href="{% static 'wipetrail/img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'wipetrail/css/app.css' %}">
+</head>
+<body>
+<div class="public">
+  <div class="public-head">
+    <a class="brand" href="{% url 'certificates:verify' %}">
+      <img src="{% static 'wipetrail/img/logo.svg' %}" alt="">
+      <span>{{ org_name }}<small class="muted">Certificate verification · Wipetrail</small></span>
+    </a>
+  </div>
+  {% block content %}{% endblock %}
+  <p class="muted" style="margin-top:2rem;font-size:.8rem">Wipetrail {{ build.label }} · <a href="{% url 'certificates:public_key' %}">Signing keys</a></p>
+</div>
+</body>
+</html>

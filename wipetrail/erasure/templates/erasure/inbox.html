@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Erasure{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Erasure</h1><p>Wipe logs arrive here from the ShredOS agent. Matched logs go straight to their device.</p></div>
+  {% if is_coordinator %}<a class="btn" href="{% url 'erasure:station_list' %}">Wipe stations</a>{% endif %}
+</div>
+<div class="card flush" style="margin-bottom:1rem">
+  <div class="card-head"><h2>Inbox: logs waiting for a device</h2><span class="muted">{{ sessions|length }}</span></div>
+  {% if sessions %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Received</th><th>Reported serial</th><th>Machine</th><th>Drives</th><th>Station</th><th></th></tr></thead>
+    <tbody>{% for s in sessions %}
+      <tr>
+        <td>{{ s.received_at|date:"M j, H:i" }}</td>
+        <td class="serial">{{ s.system_serial|default:"(none)" }}</td>
+        <td>{{ s.system_vendor }} {{ s.system_product }}</td>
+        <td>{% for w in s.drive_wipes.all %}<span class="chip" data-status="{{ w.result }}">{{ w.drive_serial|default:w.device_path }}</span> {% endfor %}</td>
+        <td>{{ s.station_name }}</td>
+        <td><a class="btn btn-sm btn-primary" href="{{ s.get_absolute_url }}">Attach</a></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><strong>Inbox zero</strong>Every wipe log has found its device.</div>
+  {% endif %}
+</div>
+<div class="card flush">
+  <div class="card-head"><h2>Recently matched</h2></div>
+  {% if recent %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Received</th><th>Device</th><th>Station</th><th>nwipe</th><th></th></tr></thead>
+    <tbody>{% for s in recent %}
+      <tr><td>{{ s.received_at|date:"M j, H:i" }}</td><td><a class="serial" href="{{ s.device.get_absolute_url }}">{{ s.device.serial_number }}</a></td><td>{{ s.station_name }}</td><td>{{ s.nwipe_version }}</td><td><a href="{{ s.get_absolute_url }}">Log →</a></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="empty">No wipe logs yet.</div>{% endif %}
+</div>
+{% endblock %}

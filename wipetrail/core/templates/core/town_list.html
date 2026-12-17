@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Towns{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Towns</h1><p>Places devices went. Coordinates are only used to draw maps.</p></div></div>
+<div class="split">
+  <div class="card flush">
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Town</th><th>Country</th><th>Coordinates</th><th class="num">Devices</th></tr></thead>
+      <tbody>{% for town in towns %}<tr><td>{{ town }}</td><td>{{ town.country }}</td><td class="mono">{{ town.latitude|floatformat:4 }}, {{ town.longitude|floatformat:4 }}</td><td class="num">{{ town.devices }}</td></tr>{% empty %}<tr><td colspan="4" class="empty">No towns yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  {% if is_coordinator %}
+  <div class="card">
+    <h2>Add a town</h2>
+    <form method="post" class="form" novalidate>{% csrf_token %}{% for field in form %}{% include "includes/field.html" %}{% endfor %}<button class="btn btn-primary" type="submit">Add town</button></form>
+    <p class="muted" style="font-size:.85rem;margin-top:.75rem">Importing many at once? Run <code>manage.py wipetrail_import_towns towns.csv</code>.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

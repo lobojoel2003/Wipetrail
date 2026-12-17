@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Donors{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Donors</h1><p>The companies and organizations that give you their computers.</p></div>
+  {% if is_coordinator %}<a class="btn btn-primary" href="{% url 'core:donor_create' %}">New donor</a>{% endif %}
+</div>
+<div class="card flush">
+  {% if donors %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Donor</th><th>Contact</th><th class="num">Pickups</th><th class="num">Devices</th></tr></thead>
+    <tbody>
+    {% for donor in donors %}
+      <tr>
+        <td><a href="{{ donor.get_absolute_url }}"><strong>{{ donor.name }}</strong></a></td>
+        <td>{{ donor.contact_name }}{% if donor.contact_email %}<br><small>{{ donor.contact_email }}</small>{% endif %}</td>
+        <td class="num">{{ donor.batch_count }}</td>
+        <td class="num">{{ donor.device_count }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><strong>No donors yet</strong>Add the first company that donates computers.</div>
+  {% endif %}
+</div>
+{% endblock %}

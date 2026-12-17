@@ -1,0 +1,30 @@
+Wipetrail
+Copyright (C) 2026 Joel Stain Lobo and Wipetrail contributors
+
+Wipetrail is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See LICENSE.
+
+Third-party material distributed with Wipetrail
+------------------------------------------------
+
+wipetrail/geo/data/countries-50m.json
+  From world-atlas 2.0.2 by Mike Bostock (ISC License), derived from
+  Natural Earth 1:50m Cultural Vectors (public domain).
+
+wipetrail/geo/data/us-states-10m.json
+  From us-atlas 3.0.1 by Mike Bostock (ISC License), derived from the
+  U.S. Census Bureau's cartographic boundary files (public domain).
+
+wipetrail/static/wipetrail/vendor/zxing/zxing.min.js
+  ZXing for JavaScript (@zxing/library 0.21.3). Licensed under the Apache
+  License 2.0; see wipetrail/static/wipetrail/vendor/zxing/LICENSE.
+
+tests/fixtures/nwipe/*.log
+  Logs written by nwipe 0.33 (GPL-2.0) while wiping test loop devices. They
+  are program output, included as test data.
+
+Wipetrail works alongside, but does not include, nwipe
+(https://github.com/martijnvanbrummelen/nwipe) and ShredOS
+(https://github.com/PartialVolume/shredos.x86_64).

@@ -1,0 +1,93 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wipetrail"
+dynamic = ["version"]
+description = "Chain of custody and signed wipe certificates for donated laptops."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12"
+authors = [{ name = "Joel Stain Lobo" }]
+keywords = ["refurbishing", "data-sanitization", "nwipe", "shredos", "chain-of-custody", "digital-inclusion", "django"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Web Environment",
+  "Framework :: Django",
+  "Framework :: Django :: 5.2",
+  "Intended Audience :: Information Technology",
+  "Intended Audience :: Other Audience",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+  "Topic :: System :: Recovery Tools",
+]
+dependencies = [
+  "Django>=5.2,<5.3",
+  "psycopg[binary]>=3.2",
+  "dj-database-url>=2.2",
+  "reportlab>=4.2",
+  "cryptography>=43",
+  "pypdf>=5",
+  "whitenoise>=6.7",
+  "gunicorn>=23",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-django>=4.9", "pytest-cov>=5", "ruff>=0.8", "build>=1.2", "shellcheck-py>=0.10"]
+
+[project.urls]
+Homepage = "https://github.com/lobojoel2003/Wipetrail"
+Documentation = "https://github.com/lobojoel2003/Wipetrail/tree/main/docs"
+Issues = "https://github.com/lobojoel2003/Wipetrail/issues"
+Changelog = "https://github.com/lobojoel2003/Wipetrail/blob/main/CHANGELOG.md"
+
+[tool.setuptools.dynamic]
+version = { attr = "wipetrail.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["wipetrail*"]
+
+[tool.setuptools.package-data]
+wipetrail = [
+  "_build.json",
+  "templates/**/*",
+  "static/**/*",
+  "geo/data/*.json",
+  "*/templates/**/*",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["wipetrail/*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ", "S", "BLE", "C4", "SIM", "RUF", "N"]
+ignore = [
+  "S101",    # assert is fine in tests
+  "S311",    # random is only used for demo data
+  "S603",    # subprocess in tests runs our own agent
+  "RUF001",  # typographic characters in UI strings are intentional
+  "RUF012",
+  "DJ001",   # CharField null=False with blank is intended
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "N802"]
+"wipetrail/settings*.py" = ["S105"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["wipetrail"]
+
+[tool.coverage.run]
+source = ["wipetrail"]
+omit = ["wipetrail/*/migrations/*", "wipetrail/asgi.py", "wipetrail/wsgi.py", "wipetrail/settings_test.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

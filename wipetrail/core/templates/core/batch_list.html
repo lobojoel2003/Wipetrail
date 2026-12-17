@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Batches{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Pickup batches</h1><p>Each pickup from a donor is one batch, and one certificate.</p></div>
+  <div class="actions">
+    <div class="seg">
+      <a href="?" class="{% if not status %}active{% endif %}">All</a>
+      {% for value, label in statuses %}<a href="?status={{ value }}" class="{% if status == value %}active{% endif %}">{{ label }}</a>{% endfor %}
+    </div>
+    <a class="btn btn-primary" href="{% url 'core:batch_create' %}">New pickup</a>
+  </div>
+</div>
+<div class="card flush">
+  {% if page.object_list %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Batch</th><th>Donor</th><th>Pickup</th><th class="num">Devices</th><th>Sanitized</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for batch in page %}
+      <tr>
+        <td><a class="serial" href="{{ batch.get_absolute_url }}">{{ batch.reference }}</a></td>
+        <td><a href="{{ batch.donor.get_absolute_url }}">{{ batch.donor }}</a></td>
+        <td>{{ batch.pickup_date|date:"M j, Y" }}<br><small>{{ batch.pickup_site }}</small></td>
+        <td class="num">{{ batch.device_count }}{% if batch.expected_devices %}<small> / {{ batch.expected_devices }}</small>{% endif %}</td>
+        <td style="min-width:9rem">{% widthratio batch.sanitized_count batch.device_count|default:1 100 as pct %}<div class="meter"><span style="width:{{ pct }}%"></span></div><small>{{ batch.sanitized_count }} of {{ batch.device_count }}</small></td>
+        <td><span class="chip" data-status="{{ batch.status }}">{{ batch.get_status_display }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><strong>No batches yet</strong>Create one when you pick up devices from a donor.</div>
+  {% endif %}
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}

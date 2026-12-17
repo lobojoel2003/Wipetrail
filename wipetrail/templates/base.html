@@ -1,0 +1,58 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <title>{% block title %}Wipetrail{% endblock %} · {{ org_name }}</title>
+  <link rel="icon" href="{% static 'wipetrail/img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{% static 'wipetrail/icons/apple-touch-icon.png' %}">
+  <link rel="manifest" href="{% url 'pwa:manifest' %}">
+  <link rel="stylesheet" href="{% static 'wipetrail/css/app.css' %}">
+  <script src="{% static 'wipetrail/js/app.js' %}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body data-sw="{% url 'pwa:service_worker' %}">
+{% with section=request.resolver_match.namespace url_name=request.resolver_match.url_name %}
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="{% url 'core:dashboard' %}">
+      <img src="{% static 'wipetrail/img/logo.svg' %}" alt="">
+      <span>Wipetrail</span>
+    </a>
+    {% if user.is_authenticated %}
+    <nav class="nav" aria-label="Main">
+      <a href="{% url 'core:dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
+      <a href="{% url 'core:batch_list' %}" class="{% if 'batch' in url_name %}active{% endif %}">Batches</a>
+      <a href="{% url 'core:device_list' %}" class="{% if 'device' in url_name %}active{% endif %}">Devices</a>
+      <a href="{% url 'erasure:inbox' %}" class="{% if section == 'erasure' %}active{% endif %}">Erasure</a>
+      <a href="{% url 'certificates:list' %}" class="{% if section == 'certificates' %}active{% endif %}">Certificates</a>
+      <a href="{% url 'reports:impact' %}" class="{% if section == 'reports' %}active{% endif %}">Impact</a>
+      <a href="{% url 'core:donor_list' %}" class="{% if 'donor' in url_name %}active{% endif %}">Donors</a>
+      <a href="{% url 'pwa:scan' %}" class="{% if section == 'pwa' %}active{% endif %}">Scan</a>
+    </nav>
+    <form class="search" action="{% url 'core:search' %}" role="search">
+      <input type="search" name="q" placeholder="Serial or batch…" aria-label="Search by serial number or batch" value="{{ request.GET.q|default:'' }}">
+    </form>
+    <div class="user">
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="linklike" type="submit" title="Signed in as {{ user.get_full_name|default:user.username }}">Sign out</button></form>
+    </div>
+    {% endif %}
+  </div>
+</header>
+{% endwith %}
+<main>
+  {% if messages %}
+  <ul class="messages">
+    {% for message in messages %}<li class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <span>{{ org_name }} · Wipetrail {{ build.label }} · AGPL-3.0</span>
+  <span><a href="{% url 'certificates:verify' %}">Verify a certificate</a></span>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

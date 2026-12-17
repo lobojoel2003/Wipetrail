@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ certificate.number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'certificates:list' %}">Certificates</a> / <a href="{{ certificate.batch.get_absolute_url }}">{{ certificate.batch.reference }}</a></div>
+  <h1><span class="mono" style="font-size:.9em">{{ certificate.number }}</span> <span class="chip" data-status="{{ certificate.status }}">{{ certificate.get_status_display }}</span></h1>
+  <p>Issued {{ certificate.issued_at|date:"F j, Y H:i" }} to {{ certificate.batch.donor }}</p></div>
+  <div class="actions">
+    <a class="btn btn-primary" href="{% url 'certificates:pdf' certificate.number %}">Open PDF</a>
+    <a class="btn" href="{% url 'certificates:pdf' certificate.number %}?download=1">Download</a>
+    <a class="btn" href="{% url 'certificates:json' certificate.number %}">Signed manifest</a>
+    <a class="btn" href="{% url 'certificates:verify_number' certificate.number %}">Public page</a>
+  </div>
+</div>
+<div class="split">
+  <div class="stack">
+    <div class="grid grid-4">
+      <div class="card stat"><div class="value">{{ payload.summary.devices }}</div><div class="label">computers</div></div>
+      <div class="card stat"><div class="value">{{ payload.summary.drives }}</div><div class="label">drives sanitized</div></div>
+      <div class="card stat"><div class="value">{{ payload.summary.handed_off }}</div><div class="label">handed off</div></div>
+      <div class="card stat"><div class="value">{{ payload.summary.towns|length }}</div><div class="label">towns</div></div>
+    </div>
+    <div class="card flush">
+      <div class="card-head"><h2>Listed computers</h2></div>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Serial</th><th>Storage</th><th>Method</th><th>Outcome</th></tr></thead>
+        <tbody>{% for d in payload.devices %}
+          <tr>
+            <td class="serial">{{ d.serial }}<br><small style="font-family:var(--font);font-weight:400">{{ d.make }} {{ d.model }}</small></td>
+            <td>{% for w in d.sanitization %}{{ w.drive_serial|default:w.drive_model|default:"None present" }}<br>{% endfor %}</td>
+            <td>{% for w in d.sanitization %}{{ w.method }} <small>({{ w.category }}{% if w.verification %}, verified {{ w.verification }}{% endif %})</small><br>{% endfor %}</td>
+            <td>{% if d.outcome == 'handed_off' %}Handed off{% elif d.outcome == 'recycled' %}Recycled{% else %}Refurbishing{% endif %}{% if d.town %}<br><small>{{ d.town }}</small>{% endif %}</td>
+          </tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="stack">
+    <div class="card">
+      <h2>Signature</h2>
+      {% if signature_ok %}<div class="banner ok"><div class="icon">✓</div><div><strong>Signature valid</strong><br><small class="muted">Ed25519 · key {{ certificate.key_id }}</small></div></div>
+      {% else %}<div class="banner bad"><div class="icon">!</div><div><strong>Signature does not match</strong><br><small>The stored record was altered.</small></div></div>{% endif %}
+      <dl class="kv" style="margin-top:1rem">
+        <dt>Payload</dt><dd class="mono" style="font-size:.72rem">{{ certificate.payload_sha256 }}</dd>
+        <dt>PDF</dt><dd class="mono" style="font-size:.72rem">{{ certificate.pdf_sha256 }}</dd>
+        <dt>Verify at</dt><dd><a href="{{ certificate.verify_url }}">{{ certificate.verify_url }}</a></dd>
+      </dl>
+    </div>
+    {% if certificate.superseded_by %}<div class="card banner warn"><div class="icon">!</div><div>Superseded by <a class="mono" href="{{ certificate.superseded_by.get_absolute_url }}">{{ certificate.superseded_by.number }}</a>.</div></div>{% endif %}
+    {% if certificate.status == 'revoked' %}<div class="card banner bad"><div class="icon">!</div><div><strong>Revoked {{ certificate.revoked_at|date:"M j, Y" }}</strong><br>{{ certificate.revoked_reason }}</div></div>{% endif %}
+    {% if is_coordinator and certificate.status != 'revoked' %}
+    <details class="card disclose"><summary>Revoke this certificate</summary>
+      <form method="post" action="{% url 'certificates:revoke' certificate.number %}" class="form">{% csrf_token %}{% include "includes/field.html" with field=revoke_form.reason %}<button class="btn btn-danger" type="submit" data-confirm="Revoke {{ certificate.number }}? Verification will show it as revoked.">Revoke</button></form>
+    </details>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

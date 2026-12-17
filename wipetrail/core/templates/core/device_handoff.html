@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Hand off {{ device.serial_number }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{{ device.get_absolute_url }}">← {{ device.serial_number }}</a></div><h1>Hand off</h1><p>{{ device.display_name }} · grade {{ device.grade }}</p></div></div>
+<div class="card" style="max-width:680px">
+  <form method="post" class="form" novalidate data-handoff>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="field">
+      <label for="id_town">Town</label>
+      <div class="inline-form">{{ form.town }}<button class="btn" type="button" data-locate>Use my location</button></div>
+      <datalist id="town-options">{% for town in towns %}<option value="{{ town.label }}">{% endfor %}</datalist>
+      <span class="helptext" data-locate-status>Wipetrail stores the town only, never an address.</span>
+      {{ form.town.errors }}
+    </div>
+    <details class="disclose" {% if form.latitude.value or form.new_region.value %}open{% endif %} data-new-town>
+      <summary>New town? Add where it is</summary>
+      <div class="form-row">
+        {% include "includes/field.html" with field=form.new_region %}
+        {% include "includes/field.html" with field=form.new_country %}
+        {% include "includes/field.html" with field=form.latitude %}
+        {% include "includes/field.html" with field=form.longitude %}
+      </div>
+    </details>
+    <div class="form-row" style="margin-top:.75rem">
+      {% include "includes/field.html" with field=form.partner %}
+      {% include "includes/field.html" with field=form.handed_off_at %}
+    </div>
+    {% include "includes/field.html" with field=form.recipient_reference %}
+    {% include "includes/field.html" with field=form.notes %}
+    <button class="btn btn-primary btn-lg" type="submit">Record handoff</button>
+  </form>
+</div>
+{% endblock %}

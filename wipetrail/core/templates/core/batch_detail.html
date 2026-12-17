@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ batch.reference }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'core:batch_list' %}">Batches</a> / <a href="{{ batch.donor.get_absolute_url }}">{{ batch.donor }}</a></div>
+    <h1><span class="mono" style="font-size:.9em">{{ batch.reference }}</span> <span class="chip" data-status="{{ batch.status }}">{{ batch.get_status_display }}</span></h1>
+    <p>Picked up {{ batch.pickup_date|date:"F j, Y" }}{% if batch.pickup_site %} at {{ batch.pickup_site }}{% endif %}{% if batch.received_by %} by {{ batch.received_by.get_full_name|default:batch.received_by.username }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if batch.is_open %}
+      <a class="btn btn-primary" href="{% url 'pwa:scan' %}?batch={{ batch.reference }}">Scan devices</a>
+      <form method="post" action="{% url 'core:batch_close' batch.reference %}">{% csrf_token %}<button class="btn" type="submit">Close intake</button></form>
+    {% elif batch.status == 'processing' %}
+      <form method="post" action="{% url 'core:batch_reopen' batch.reference %}">{% csrf_token %}<button class="btn" type="submit">Reopen intake</button></form>
+    {% endif %}
+    <a class="btn" href="{% url 'core:batch_labels' batch.reference %}">Labels</a>
+    <a class="btn" href="{% url 'core:batch_export' batch.reference %}">CSV</a>
+    <a class="btn" href="{% url 'core:batch_edit' batch.reference %}">Edit</a>
+  </div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{{ progress.total }} device{{ progress.total|pluralize }}{% if batch.expected_devices %} <small class="muted">of {{ batch.expected_devices }} expected</small>{% endif %}</h2>
+        <span class="muted">{{ progress.sanitized_pct }}% sanitized · {{ progress.done_pct }}% done</span></div>
+      <div class="progress">
+        {% for seg in segments %}<span data-status="{{ seg.status }}" style="width:{{ seg.pct }}%" title="{{ seg.label }}: {{ seg.count }}"></span>{% endfor %}
+      </div>
+      <div class="legend">
+        {% for seg in segments %}<span data-status="{{ seg.status }}">{{ seg.label }} {{ seg.count }}</span>{% endfor %}
+      </div>
+    </div>
+
+    {% if batch.is_open %}
+    <div class="card">
+      <h3>Add a device by hand</h3>
+      <form method="post" action="{% url 'core:batch_add_device' batch.reference %}" class="inline-form form">
+        {% csrf_token %}
+        <div class="field"><label for="id_serial">Serial number</label>{{ add_form.serial }}</div>
+        <div class="field"><label for="id_make">Make</label>{{ add_form.make }}</div>
+        <div class="field"><label for="id_model">Model</label>{{ add_form.model }}</div>
+        <button class="btn btn-primary" type="submit">Add</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card flush">
+      <div class="card-head">
+        <h2>Devices</h2>
+        <div class="seg">
+          <a href="?" class="{% if not status %}active{% endif %}">All</a>
+          {% for seg in segments %}<a href="?status={{ seg.status }}" class="{% if status == seg.status %}active{% endif %}">{{ seg.label }}</a>{% endfor %}
+        </div>
+      </div>
+      {% if devices %}
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Serial</th><th>Device</th><th>Status</th><th>Grade</th><th>Went to</th></tr></thead>
+        <tbody>
+        {% for device in devices %}
+          <tr>
+            <td><a class="serial" href="{{ device.get_absolute_url }}">{{ device.serial_number }}</a>{% if device.asset_tag %}<br><small>Asset {{ device.asset_tag }}</small>{% endif %}</td>
+            <td>{{ device.display_name }}</td>
+            <td>{% include "includes/status.html" %}</td>
+            <td>{% if device.grade %}<span class="grade grade-{{ device.grade }}">{{ device.grade }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+            <td>{% if device.status == 'handed_off' %}{{ device.handoff.town }}{% elif device.status == 'recycled' %}<span class="muted">Recycled</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="empty"><strong>No devices{% if status %} with this status{% endif %}</strong>{% if batch.is_open and not status %}Scan serial numbers with your phone or a USB scanner to add them.{% endif %}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h2>Donor certificate</h2>
+      {% for cert in certificates %}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--line-2)">
+          <div><a class="mono" href="{{ cert.get_absolute_url }}">{{ cert.number }}</a><br><small>{{ cert.issued_at|date:"M j, Y H:i" }}</small></div>
+          <span class="chip" data-status="{{ cert.status }}">{{ cert.get_status_display }}</span>
+        </div>
+      {% endfor %}
+      {% if blockers %}
+        <p class="muted" style="margin-top:.75rem">Ready once every device is sanitized:</p>
+        <ul class="muted" style="padding-left:1.1rem;margin:0 0 .5rem">{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+      {% elif is_coordinator %}
+        <p class="muted" style="margin-top:.75rem">
+          {% if progress.done == progress.total %}Every device has reached its outcome: the certificate will include the full map of towns.
+          {% else %}You can issue now and re-issue later: each new certificate supersedes the last and adds the towns reached so far.{% endif %}
+        </p>
+        <form method="post" action="{% url 'certificates:issue' batch.reference %}">{% csrf_token %}
+          <button class="btn btn-primary" type="submit">{% if certificates %}Re-issue certificate{% else %}Issue signed certificate{% endif %}</button>
+        </form>
+      {% else %}
+        <p class="muted" style="margin-top:.75rem">All devices are sanitized. A coordinator can issue the certificate.</p>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h2>Donor</h2>
+      <dl class="kv">
+        <dt>Name</dt><dd><a href="{{ batch.donor.get_absolute_url }}">{{ batch.donor }}</a></dd>
+        {% if batch.donor.contact_name %}<dt>Contact</dt><dd>{{ batch.donor.contact_name }}</dd>{% endif %}
+        {% if batch.donor.contact_email %}<dt>Email</dt><dd>{{ batch.donor.contact_email }}</dd>{% endif %}
+      </dl>
+      {% if batch.notes %}<hr><p>{{ batch.notes|linebreaksbr }}</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

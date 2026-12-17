@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Impact{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Impact{% if selected_donor %}: {{ selected_donor }}{% endif %}</h1><p>Where donated computers went, and the shape they were in.</p></div>
+  <form class="inline-form" method="get">
+    <div class="field"><select name="donor" aria-label="Donor"><option value="">All donors</option>{% for d in donors %}<option value="{{ d.pk }}" {% if selected_donor.pk == d.pk %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+    <div class="field"><input type="date" name="start" value="{{ start|date:'Y-m-d' }}" aria-label="From"></div>
+    <div class="field"><input type="date" name="end" value="{{ end|date:'Y-m-d' }}" aria-label="To"></div>
+    <button class="btn" type="submit">Apply</button>
+    <a class="btn btn-primary" href="{% url 'reports:impact_pdf' %}?{{ request.GET.urlencode }}">Impact report PDF</a>
+  </form>
+</div>
+<div class="grid grid-4" style="margin-bottom:1rem">
+  <div class="card stat"><div class="value">{{ impact.devices }}</div><div class="label">computers donated</div></div>
+  <div class="card stat"><div class="value">{{ impact.handed_off }}</div><div class="label">now with families</div></div>
+  <div class="card stat"><div class="value">{{ impact.towns|length }}</div><div class="label">towns reached</div></div>
+  <div class="card stat"><div class="value">{{ impact.kg_diverted|floatformat:"-1" }} kg</div><div class="label">kept out of landfill (est.)</div></div>
+</div>
+<div class="split">
+  <div class="card">
+    <div class="card-head"><h2>Where they went</h2><span class="muted">towns only, never addresses</span></div>
+    <div class="map-frame">{{ map_svg|safe }}</div>
+  </div>
+  <div class="stack">
+    <div class="card">
+      <h2>Top towns</h2>
+      {% if impact.towns %}
+      <div class="bars">{% for t in impact.towns|slice:":8" %}{% widthratio t.devices impact.towns.0.devices 100 as w %}<div class="bar"><span>{{ t.label }}</span><div class="meter"><span style="width:{{ w }}%"></span></div><span class="num">{{ t.devices }}</span></div>{% endfor %}</div>
+      {% else %}<p class="muted">No handoffs yet.</p>{% endif %}
+    </div>
+    <div class="card">
+      <h2>Grades</h2>
+      <div class="bars">{% for g, n in impact.grades.items %}{% widthratio n biggest_grade 100 as w %}<div class="bar"><span><span class="grade grade-{{ g }}">{{ g }}</span></span><div class="meter"><span style="width:{{ w }}%"></span></div><span class="num">{{ n }}</span></div>{% endfor %}</div>
+    </div>
+    <div class="card">
+      <h2>Outcomes</h2>
+      <dl class="kv"><dt>Sanitized</dt><dd>{{ impact.sanitized }} computers, {{ impact.drives }} drives</dd><dt>Handed off</dt><dd>{{ impact.handed_off }}</dd><dt>Recycled</dt><dd>{{ impact.recycled }}</dd><dt>In the workshop</dt><dd>{{ impact.in_progress }}</dd><dt>Reuse rate</dt><dd>{{ impact.reuse_rate }}%</dd></dl>
+    </div>
+  </div>
+</div>
+{% if impact.months %}
+<div class="card" style="margin-top:1rem">
+  <h2>Handoffs by month</h2>
+  <div class="bars">{% for m in impact.months %}{% widthratio m.devices biggest_month 100 as w %}<div class="bar"><span>{{ m.month|date:"M Y" }}</span><div class="meter"><span style="width:{{ w }}%"></span></div><span class="num">{{ m.devices }}</span></div>{% endfor %}</div>
+</div>
+{% endif %}
+{% endblock %}

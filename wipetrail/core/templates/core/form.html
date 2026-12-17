@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div>{% if back %}<div class="crumbs"><a href="{{ back }}">← Back</a></div>{% endif %}<h1>{{ title }}</h1></div></div>
+<div class="card" style="max-width:640px">
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}{% include "includes/field.html" %}{% endfor %}
+    <div class="actions"><button class="btn btn-primary" type="submit">Save</button>{% if back %}<a class="btn" href="{{ back }}">Cancel</a>{% endif %}</div>
+  </form>
+</div>
+{% endblock %}

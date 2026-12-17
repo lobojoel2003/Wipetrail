@@ -1,0 +1,25 @@
+{% extends "public_base.html" %}
+{% block content %}
+<h1>Verify a data sanitization certificate</h1>
+<p class="muted">Certificates from {{ org_name }} are digitally signed. Upload the PDF (or its JSON manifest) to check that it is genuine and unchanged, or look one up by number.</p>
+{% if result %}
+<div class="card" style="margin:1.25rem 0">
+  {% if result.ok %}
+  <div class="banner ok"><div class="icon">✓</div><div><strong>Genuine and current</strong><br>Certificate <span class="mono">{{ result.number }}</span> was issued by {{ result.payload.issuer.name }} to {{ result.payload.donor.name }} and has not been changed. It lists {{ result.payload.summary.devices }} computer{{ result.payload.summary.devices|pluralize }}.<br><a href="{% url 'certificates:verify_number' result.number %}">See its verification page →</a></div></div>
+  {% else %}
+  <div class="banner {% if result.signature_valid and result.matches_record %}warn{% else %}bad{% endif %}"><div class="icon">!</div><div><strong>{% if result.signature_valid and result.matches_record %}Authentic, but not current{% else %}Could not verify this certificate{% endif %}</strong>
+    <ul style="margin:.4rem 0 0;padding-left:1.1rem">{% for p in result.problems %}<li>{{ p }}</li>{% endfor %}</ul></div></div>
+  {% endif %}
+</div>
+{% endif %}
+<div class="grid grid-2" style="margin-top:1.25rem">
+  <div class="card">
+    <h2>Upload</h2>
+    <form method="post" enctype="multipart/form-data" class="form">{% csrf_token %}{% include "includes/field.html" with field=form.document %}<button class="btn btn-primary" type="submit">Verify</button></form>
+  </div>
+  <div class="card">
+    <h2>Look up by number</h2>
+    <form method="get" class="form"><div class="field"><label for="number">Certificate number</label><input id="number" type="text" name="number" placeholder="WTC-2026-0001" required></div><button class="btn" type="submit">Look up</button></form>
+  </div>
+</div>
+{% endblock %}

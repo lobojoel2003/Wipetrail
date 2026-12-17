@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Scan{% endblock %}
+{% block content %}
+<div class="scanner" data-scanner
+     data-csrf="{{ csrf_token }}"
+     data-intake-url="{% url 'api:scan_intake' %}"
+     data-lookup-url="{% url 'api:device_lookup' %}"
+     data-batch-url="/api/v1/batches/__REF__/devices"
+     data-zxing="{% static 'wipetrail/vendor/zxing/zxing.min.js' %}">
+  <div class="page-head" style="margin-bottom:.75rem">
+    <div><h1>Scanner</h1><p data-hint>Point the camera at the serial number barcode.</p></div>
+    <div class="seg" role="tablist">
+      <a href="?mode=intake" data-mode="intake" class="active">Intake</a>
+      <a href="?mode=lookup" data-mode="lookup">Look up</a>
+    </div>
+  </div>
+
+  <div class="card" data-intake-only style="margin-bottom:1rem">
+    <div class="field" style="margin:0">
+      <label for="batch">Batch</label>
+      <select id="batch" data-batch>
+        <option value="">Choose an open batch…</option>
+        {% for b in batches %}<option value="{{ b.reference }}" {% if selected == b.reference %}selected{% endif %}>{{ b.reference }} · {{ b.donor }}</option>{% endfor %}
+      </select>
+      {% if not batches %}<span class="helptext">No batch is open. <a href="{% url 'core:batch_create' %}">Create a pickup batch</a> first.</span>{% endif %}
+    </div>
+    <details class="disclose" style="margin-top:.75rem">
+      <summary>Same model for every scan?</summary>
+      <div class="form-row">
+        <div class="field"><label for="make">Make</label><input id="make" type="text" data-make placeholder="Dell"></div>
+        <div class="field"><label for="model">Model</label><input id="model" type="text" data-model placeholder="Latitude 5490"></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="viewfinder" data-viewfinder>
+    <video data-video playsinline muted hidden></video>
+    <div class="reticle" hidden data-reticle></div>
+    <div class="laser" hidden data-laser></div>
+    <button class="btn btn-primary btn-lg" type="button" data-start>Start camera</button>
+  </div>
+  <div class="scan-status">
+    <span class="muted" data-engine>Camera off</span>
+    <span data-queue hidden class="chip" data-status="aborted"></span>
+  </div>
+
+  <form class="inline-form" data-manual autocomplete="off">
+    <div class="field"><label for="manual">Type it, or use a USB barcode scanner</label><input id="manual" type="text" data-manual-input inputmode="text" autocapitalize="characters" placeholder="Serial number" enterkeyhint="go"></div>
+    <button class="btn" type="submit">Add</button>
+  </form>
+
+  <div class="card" style="margin-top:1rem">
+    <div class="card-head">
+      <div><div class="scan-count" data-count>0</div><small class="muted" data-count-label>scanned into this batch</small></div>
+      <a class="btn btn-sm" data-batch-link hidden href="#">Open batch</a>
+    </div>
+    <ul class="scan-list" data-list></ul>
+    <p class="muted" data-empty style="margin:0">Scans appear here.</p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'wipetrail/js/scan.js' %}" defer></script>{% endblock %}

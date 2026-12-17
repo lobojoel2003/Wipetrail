@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}{{ device.serial_number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{{ device.batch.get_absolute_url }}">{{ device.batch.reference }}</a> · {{ device.batch.donor }}</div>
+    <h1><span class="mono" style="font-size:.9em">{{ device.serial_number }}</span> {% include "includes/status.html" %} {% if device.grade %}<span class="grade grade-{{ device.grade }}" title="Grade {{ device.grade }}">{{ device.grade }}</span>{% endif %}</h1>
+    <p>{{ device.display_name }}{% if device.asset_tag %} · donor asset {{ device.asset_tag }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if device.is_sanitized and device.status == 'erased' or device.status == 'graded' %}
+      <a class="btn {% if device.status == 'erased' %}btn-primary{% endif %}" href="{% url 'core:device_test' device.pk %}">{% if device.status == 'graded' %}Re-test{% else %}Test and grade{% endif %}</a>
+    {% endif %}
+    {% if device.status == 'graded' %}<a class="btn btn-primary" href="{% url 'core:device_handoff' device.pk %}">Hand off</a>{% endif %}
+    <a class="btn" href="{% url 'core:device_label' device.pk %}">Label</a>
+    <a class="btn" href="{% url 'core:device_edit' device.pk %}">Edit</a>
+  </div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head">
+        <h2>Storage and erasure</h2>
+        {% if device.is_sanitized %}<span class="chip" data-status="passed">Sanitized {{ device.sanitized_at|date:"M j, H:i" }}</span>{% else %}<span class="chip" data-status="received">Not sanitized</span>{% endif %}
+      </div>
+      {% if drives %}
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Drive</th><th>Method</th><th>Verification</th><th>Result</th><th>When</th></tr></thead>
+        <tbody>
+        {% for state in drives %}{% with w=state.sanitized_by|default:state.latest %}
+          <tr>
+            <td>{% if w.category == 'none' %}<span class="muted">No storage present</span>{% else %}<span class="serial">{{ w.drive_serial|default:w.device_path|default:"—" }}</span><br><small>{{ w.drive_model }}{% if w.drive_size %} · {{ w.drive_size }}{% endif %}</small>{% endif %}</td>
+            <td>{{ w.method }}<br><small>{{ w.get_category_display }}{% if w.rounds %} · {{ w.rounds }} round{{ w.rounds|pluralize }}{% endif %}{% if w.tool %} · {{ w.tool }}{% endif %}</small></td>
+            <td>{% if w.category == 'clear' %}{{ w.verification|default:"none"|capfirst }}{% elif w.witness %}Witness: {{ w.witness }}{% else %}<span class="muted">Attested</span>{% endif %}</td>
+            <td><span class="chip" data-status="{{ w.result }}">{{ w.get_result_display }}</span>{% if not state.sanitized and state.latest.result != w.result %}<br><small>latest: {{ state.latest.get_result_display }}</small>{% endif %}</td>
+            <td><small>{{ w.finished_at|date:"M j, Y H:i" }}{% if w.duration_label %}<br>{{ w.duration_label }}{% endif %}</small></td>
+          </tr>
+        {% endwith %}{% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <p class="muted">No erasure recorded yet. Boot the device from the Wipetrail ShredOS stick: the agent sends the nwipe log here when the wipe finishes.</p>
+      {% endif %}
+
+      {% if sessions %}
+      <p style="margin:.75rem 0 .25rem"><strong>nwipe logs</strong></p>
+      <ul style="margin:0;padding-left:1.1rem">{% for s in sessions %}<li><a href="{{ s.get_absolute_url }}">Session {{ s.pk }}</a> · {{ s.received_at|date:"M j, H:i" }} · {{ s.station_name|default:"—" }}{% if s.nwipe_version %} · nwipe {{ s.nwipe_version }}{% endif %}</li>{% endfor %}</ul>
+      {% endif %}
+
+      {% if not device.is_terminal %}
+      <hr>
+      <div class="grid grid-2">
+        <details class="disclose">
+          <summary>Upload an nwipe log</summary>
+          <form method="post" enctype="multipart/form-data" action="{% url 'erasure:device_upload_log' device.pk %}" class="form">
+            {% csrf_token %}
+            <div class="field">{{ upload_form.log_file }}</div>
+            <div class="field">{{ upload_form.log_text }}</div>
+            <button class="btn btn-sm btn-primary" type="submit">Read log</button>
+          </form>
+        </details>
+        <details class="disclose">
+          <summary>Record other sanitization</summary>
+          <form method="post" action="{% url 'erasure:device_manual_sanitization' device.pk %}" class="form">
+            {% csrf_token %}
+            {% for field in manual_form %}{% include "includes/field.html" %}{% endfor %}
+            <button class="btn btn-sm btn-primary" type="submit">Record</button>
+          </form>
+          {% if not drives %}
+          <form method="post" action="{% url 'erasure:device_no_storage' device.pk %}" style="margin-top:.75rem">
+            {% csrf_token %}
+            <button class="btn btn-sm" type="submit" data-confirm="Confirm that this device arrived with no drive installed.">It arrived with no storage</button>
+          </form>
+          {% endif %}
+        </details>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Hardware test</h2>{% if latest_report.suggested_grade %}<span class="muted">suggested: <strong>{{ latest_report.suggested_grade|upper }}</strong></span>{% endif %}</div>
+      {% if latest_report %}
+      <dl class="kv">
+        {% if latest_report.cpu %}<dt>CPU</dt><dd>{{ latest_report.cpu }}</dd>{% endif %}
+        {% if latest_report.ram_gb %}<dt>Memory</dt><dd>{{ latest_report.ram_gb }} GB</dd>{% endif %}
+        {% if latest_report.battery_health_pct is not None %}<dt>Battery</dt><dd>{{ latest_report.battery_health_pct|floatformat:0 }}% of design capacity{% if latest_report.battery_cycles %} · {{ latest_report.battery_cycles }} cycles{% endif %}</dd>{% endif %}
+        {% if latest_report.smart_ok is not None %}<dt>SMART</dt><dd>{% if latest_report.smart_ok %}Healthy{% else %}<strong style="color:var(--bad)">Failing</strong>{% endif %}</dd>{% endif %}
+        {% if latest_report.cosmetic %}<dt>Cosmetic</dt><dd>{{ latest_report.cosmetic }} / 4</dd>{% endif %}
+        <dt>Measured</dt><dd>{{ latest_report.created_at|date:"M j, Y H:i" }} by {{ latest_report.get_source_display|lower }}</dd>
+      </dl>
+      {% if latest_report.reasons %}<ul class="muted" style="margin:.6rem 0 0;padding-left:1.1rem">{% for r in latest_report.reasons %}<li>{{ r|capfirst }}</li>{% endfor %}</ul>{% endif %}
+      {% else %}
+      <p class="muted">The agent measures memory, battery wear and drive health when the device boots the wipe stick. The technician adds the hands-on checks.</p>
+      {% endif %}
+    </div>
+
+    {% if handoff %}
+    <div class="card">
+      <h2>Handed off</h2>
+      <dl class="kv">
+        <dt>Town</dt><dd>{{ handoff.town }}</dd>
+        {% if handoff.partner %}<dt>Partner</dt><dd>{{ handoff.partner }}</dd>{% endif %}
+        {% if handoff.recipient_reference %}<dt>Reference</dt><dd class="mono">{{ handoff.recipient_reference }}</dd>{% endif %}
+        <dt>When</dt><dd>{{ handoff.handed_off_at|date:"F j, Y H:i" }}</dd>
+      </dl>
+    </div>
+    {% elif not device.is_terminal and device.is_sanitized %}
+    <details class="card disclose">
+      <summary>Can't be reused? Recycle it</summary>
+      <form method="post" action="{% url 'core:device_recycle' device.pk %}" class="form">
+        {% csrf_token %}
+        {% for field in recycle_form %}{% include "includes/field.html" %}{% endfor %}
+        <button class="btn btn-danger" type="submit" data-confirm="Mark this device as recycled? This is final.">Mark as recycled</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Chain of custody</h2><a class="btn btn-sm" href="{% url 'core:device_custody_json' device.pk %}">JSON</a></div>
+    {% if chain.ok %}
+    <div class="banner ok" style="margin-bottom:1rem"><div class="icon">✓</div><div><strong>Intact</strong><br><small class="muted">{{ chain.length }} linked event{{ chain.length|pluralize }} · head <span class="mono">{{ chain.head|slice:":12" }}…</span></small></div></div>
+    {% else %}
+    <div class="banner bad" style="margin-bottom:1rem"><div class="icon">!</div><div><strong>Broken at event #{{ chain.broken_seq }}</strong><br><small>{{ chain.problem|capfirst }}. Someone changed the custody records outside Wipetrail.</small></div></div>
+    {% endif %}
+    <ul class="timeline">
+      {% for e in events %}
+      <li data-kind="{{ e.kind }}">
+        <div class="when">#{{ e.seq }} · {{ e.occurred_at|date:"M j, Y H:i" }}{% if e.actor_name %} · {{ e.actor_name }}{% endif %}{% if e.station_name %} · {{ e.station_name }}{% endif %}</div>
+        <div class="what">{{ e.get_kind_display }}</div>
+        <div>{{ e.summary }}</div>
+        <div class="hash" title="SHA-256 of this event, chained to the previous one">{{ e.hash|slice:":24" }}…</div>
+      </li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{% url 'core:device_note' device.pk %}" class="form">
+      {% csrf_token %}
+      <div class="field"><label for="id_text">Add a note</label>{{ note_form.text }}</div>
+      <button class="btn btn-sm" type="submit">Add to log</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

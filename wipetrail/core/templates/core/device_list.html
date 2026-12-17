@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Devices{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Devices</h1><p>{{ page.paginator.count }} device{{ page.paginator.count|pluralize }}{% if query %} matching “{{ query }}”{% endif %}</p></div>
+  <form class="inline-form" method="get">
+    <div class="field"><input type="search" name="q" value="{{ query }}" placeholder="Serial, asset tag or model" aria-label="Search devices"></div>
+    <div class="field"><select name="status" aria-label="Status"><option value="">Any status</option>{% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button class="btn" type="submit">Filter</button>
+  </form>
+</div>
+<div class="card flush">
+  {% if page.object_list %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Serial</th><th>Device</th><th>Batch</th><th>Status</th><th>Grade</th><th>Updated</th></tr></thead>
+    <tbody>
+    {% for device in page %}
+      <tr>
+        <td><a class="serial" href="{{ device.get_absolute_url }}">{{ device.serial_number }}</a></td>
+        <td>{{ device.display_name }}</td>
+        <td><a href="{{ device.batch.get_absolute_url }}" class="mono">{{ device.batch.reference }}</a><br><small>{{ device.batch.donor }}</small></td>
+        <td>{% include "includes/status.html" %}</td>
+        <td>{% if device.grade %}<span class="grade grade-{{ device.grade }}">{{ device.grade }}</span>{% endif %}</td>
+        <td><small>{{ device.updated_at|date:"M j, H:i" }}</small></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><strong>No devices found</strong>Try another serial number, or scan devices into a batch.</div>
+  {% endif %}
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}

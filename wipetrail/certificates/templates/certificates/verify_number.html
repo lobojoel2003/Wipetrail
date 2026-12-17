@@ -1,0 +1,40 @@
+{% extends "public_base.html" %}
+{% block title %}{{ certificate.number }}{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:1rem">
+  {% if certificate.status == 'valid' and signature_ok %}
+  <div class="banner ok"><div class="icon">✓</div><div><strong>Valid certificate</strong><br>Signed with Ed25519 key <span class="mono">{{ certificate.key_id }}</span>. The signature matches the certificate on record.</div></div>
+  {% elif certificate.status == 'superseded' %}
+  <div class="banner warn"><div class="icon">!</div><div><strong>Superseded</strong><br>A newer certificate replaced this one{% if certificate.superseded_by %}: <a class="mono" href="{% url 'certificates:verify_number' certificate.superseded_by.number %}">{{ certificate.superseded_by.number }}</a>{% endif %}.</div></div>
+  {% elif certificate.status == 'revoked' %}
+  <div class="banner bad"><div class="icon">!</div><div><strong>Revoked</strong> on {{ certificate.revoked_at|date:"F j, Y" }}<br>{{ certificate.revoked_reason }}</div></div>
+  {% else %}
+  <div class="banner bad"><div class="icon">!</div><div><strong>Signature check failed</strong><br>Contact {{ org_name }}.</div></div>
+  {% endif %}
+</div>
+<h1 class="mono" style="font-size:1.4rem">{{ certificate.number }}</h1>
+<dl class="kv card" style="margin:1rem 0">
+  <dt>Issued by</dt><dd>{{ payload.issuer.name }}</dd>
+  <dt>Issued to</dt><dd>{{ payload.donor.name }}</dd>
+  <dt>Issued on</dt><dd>{{ certificate.issued_at|date:"F j, Y" }}</dd>
+  <dt>Pickup</dt><dd>{{ payload.batch.reference }} on {{ payload.batch.pickup_date }}</dd>
+  <dt>Computers</dt><dd>{{ summary.devices }}, with {{ summary.drives }} drive{{ summary.drives|pluralize }} sanitized</dd>
+  <dt>Methods</dt><dd>{% for method, count in summary.methods.items %}{{ method }} ({{ count }}){% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+  <dt>Outcomes</dt><dd>{{ summary.handed_off }} with families in {{ summary.towns|length }} town{{ summary.towns|length|pluralize }}{% if summary.recycled %}, {{ summary.recycled }} recycled{% endif %}{% if summary.refurbishing %}, {{ summary.refurbishing }} in refurbishment{% endif %}</dd>
+  <dt>Payload SHA-256</dt><dd class="mono" style="font-size:.75rem">{{ certificate.payload_sha256 }}</dd>
+</dl>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Is a serial number covered?</h2>
+    <form method="post" class="form">{% csrf_token %}{% include "includes/field.html" with field=form.serial %}<button class="btn" type="submit">Check</button></form>
+    {% if serial_result is not None %}
+      {% if serial_result %}<p class="alert alert-success" style="margin-top:.75rem">Yes: that computer is listed on this certificate.</p>
+      {% else %}<p class="alert alert-warning" style="margin-top:.75rem">That serial number is not on this certificate.</p>{% endif %}
+    {% endif %}
+  </div>
+  <div class="card">
+    <h2>Check the document itself</h2>
+    <p class="muted">To confirm a PDF you received is unaltered, <a href="{% url 'certificates:verify' %}">upload it</a>. Serial numbers are only shown to holders of the certificate.</p>
+  </div>
+</div>
+{% endblock %}

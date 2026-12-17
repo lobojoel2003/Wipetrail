@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Wipe stations{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'erasure:inbox' %}">Erasure</a></div><h1>Wipe stations</h1><p>Each bench or USB stick gets its own token, so every log says where it came from.</p></div></div>
+{% if new_token %}
+<div class="card" style="margin-bottom:1rem">
+  <h2>Token for {{ token_station|default:"the new station" }}</h2>
+  <p>Put it on the kernel command line of the stick (<code>wipetrail_token=…</code>) or in <code>/etc/wipetrail/agent.conf</code>. It will not be shown again.</p>
+  <div class="token" data-copy>{{ new_token }}</div>
+  <p class="muted" style="margin-top:.6rem;font-size:.85rem">Server address for the agent: <code>wipetrail_server={{ request.scheme }}://{{ request.get_host }}</code></p>
+</div>
+{% endif %}
+<div class="split">
+  <div class="card flush">
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Station</th><th>Token</th><th>Last seen</th><th>Status</th><th></th></tr></thead>
+      <tbody>{% for s in stations %}
+        <tr>
+          <td><strong>{{ s.name }}</strong></td>
+          <td class="mono">{{ s.token_prefix }}…</td>
+          <td>{% if s.last_seen_at %}{{ s.last_seen_at|date:"M j, H:i" }}<br><small>{{ s.last_ip }}</small>{% else %}<span class="muted">never</span>{% endif %}</td>
+          <td>{% if s.is_active %}<span class="chip" data-status="valid">Active</span>{% else %}<span class="chip" data-status="revoked">Disabled</span>{% endif %}</td>
+          <td class="actions">
+            <form method="post" action="{% url 'erasure:station_rotate' s.pk %}">{% csrf_token %}<button class="btn btn-sm" type="submit" data-confirm="Issue a new token? The current one stops working immediately.">New token</button></form>
+            <form method="post" action="{% url 'erasure:station_toggle' s.pk %}">{% csrf_token %}<button class="btn btn-sm" type="submit">{% if s.is_active %}Disable{% else %}Enable{% endif %}</button></form>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="5"><div class="empty"><strong>No stations yet</strong>Add one for each wipe bench or USB stick.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <h2>Add a station</h2>
+    <form method="post" class="form" novalidate>{% csrf_token %}{% include "includes/field.html" with field=form.name %}<button class="btn btn-primary" type="submit">Create and show token</button></form>
+  </div>
+</div>
+{% endblock %}

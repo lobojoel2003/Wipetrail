@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Certificates{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Certificates</h1><p>Signed proof of erasure for each donor pickup. Anyone holding one can <a href="{% url 'certificates:verify' %}">verify it</a>.</p></div></div>
+<div class="card flush">
+  {% if certificates %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Certificate</th><th>Donor</th><th>Batch</th><th>Issued</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for c in certificates %}
+      <tr>
+        <td><a class="serial" href="{{ c.get_absolute_url }}">{{ c.number }}</a></td>
+        <td>{{ c.batch.donor }}</td>
+        <td><a class="mono" href="{{ c.batch.get_absolute_url }}">{{ c.batch.reference }}</a></td>
+        <td>{{ c.issued_at|date:"M j, Y" }}<br><small>{{ c.issued_by.get_full_name|default:c.issued_by.username|default:"" }}</small></td>
+        <td><span class="chip" data-status="{{ c.status }}">{{ c.get_status_display }}</span></td>
+        <td><a class="btn btn-sm" href="{% url 'certificates:pdf' c.number %}">PDF</a></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><strong>No certificates yet</strong>Close a batch's intake and sanitize every device to issue its certificate.</div>
+  {% endif %}
+</div>
+{% endblock %}

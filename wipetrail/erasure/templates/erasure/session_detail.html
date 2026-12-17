@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Wipe session {{ session.pk }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'erasure:inbox' %}">Erasure</a></div><h1>Wipe session {{ session.pk }}</h1>
+  <p>Received {{ session.received_at|date:"F j, Y H:i" }}{% if session.station_name %} from {{ session.station_name }}{% endif %}{% if session.nwipe_version %} · nwipe {{ session.nwipe_version }}{% endif %}</p></div>
+  <div class="actions"><a class="btn" href="{% url 'erasure:session_log' session.pk %}">Download log</a></div>
+</div>
+<div class="split">
+  <div class="stack">
+    <div class="card flush">
+      <div class="card-head"><h2>Drives</h2></div>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Drive</th><th>Method</th><th>Verification</th><th>Errors</th><th>Result</th></tr></thead>
+        <tbody>{% for w in wipes %}
+          <tr>
+            <td><span class="serial">{{ w.drive_serial|default:w.device_path }}</span><br><small>{{ w.device_path }} · {{ w.drive_model }} {{ w.drive_size }}</small></td>
+            <td>{{ w.method }}{% if w.rounds %}<br><small>{{ w.rounds }} round{{ w.rounds|pluralize }}{% if w.blanking %}, blanked{% endif %}</small>{% endif %}</td>
+            <td>{{ w.verification|capfirst }}</td>
+            <td><small>{% if w.pass_errors is not None %}pass {{ w.pass_errors }} · verify {{ w.verify_errors }} · sync {{ w.sync_errors }}{% else %}–{% endif %}</small></td>
+            <td><span class="chip" data-status="{{ w.result }}">{{ w.get_result_display }}</span><br><small>{{ w.duration_label }} · {{ w.throughput }}</small></td>
+          </tr>
+        {% empty %}<tr><td colspan="5" class="muted">Duplicate drive records were merged into the device's earlier session.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    {% if session.warnings %}<div class="card"><h2>Warnings in the log</h2><ul>{% for w in session.warnings %}<li class="mono">{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+    <div class="card"><h2>Log</h2><div class="log">{{ session.log_text }}</div><p class="muted mono" style="margin-top:.5rem;font-size:.75rem">SHA-256 {{ session.log_sha256 }}</p></div>
+  </div>
+  <div class="stack">
+    <div class="card">
+      <h2>Machine</h2>
+      <dl class="kv">
+        <dt>Serial</dt><dd class="mono">{{ session.system_serial|default:"(not reported)" }}</dd>
+        {% if session.system_vendor %}<dt>Vendor</dt><dd>{{ session.system_vendor }}</dd>{% endif %}
+        {% if session.system_product %}<dt>Model</dt><dd>{{ session.system_product }}</dd>{% endif %}
+        {% if session.agent_version %}<dt>Agent</dt><dd>{{ session.agent_version }}</dd>{% endif %}
+      </dl>
+    </div>
+    <div class="card">
+      {% if session.device %}
+        <h2>Attached</h2>
+        <p>This log belongs to <a class="serial" href="{{ session.device.get_absolute_url }}">{{ session.device.serial_number }}</a> in {{ session.device.batch.reference }}.</p>
+      {% else %}
+        <h2>Attach to a device</h2>
+        <p class="muted">Scan or type the serial on the device's sticker.</p>
+        <form method="post" class="form">{% csrf_token %}{% include "includes/field.html" with field=form.serial %}<button class="btn btn-primary" type="submit">Attach log</button></form>
+        <form method="post" action="{% url 'erasure:session_dismiss' session.pk %}" style="margin-top:.75rem">{% csrf_token %}<button class="btn btn-sm" type="submit">Dismiss (test run, not a donor device)</button></form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

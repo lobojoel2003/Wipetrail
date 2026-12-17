@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Test {{ device.serial_number }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{{ device.get_absolute_url }}">← {{ device.serial_number }}</a></div><h1>Test and grade</h1><p>{{ device.display_name }} · {{ device.batch.reference }}</p></div></div>
+<form method="post" class="form" novalidate>
+{% csrf_token %}
+<div class="split">
+  <div class="card">
+    <h2>Hands-on checks</h2>
+    <div class="checklist">
+      {% for field in form.check_fields %}
+      <div class="row">
+        <span>{{ field.label }}</span>
+        <span class="radios">{% for radio in field %}<label>{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="form-row" style="margin-top:1rem">
+      {% include "includes/field.html" with field=form.cosmetic %}
+      {% include "includes/field.html" with field=form.grade %}
+    </div>
+    {% include "includes/field.html" with field=form.notes %}
+  </div>
+  <div class="stack">
+    <div class="card">
+      <h2>Measured by the agent</h2>
+      {% if agent_report %}<p class="muted" style="font-size:.85rem">From {{ agent_report.created_at|date:"M j, H:i" }}. Correct the values if you replaced parts.</p>{% else %}<p class="muted" style="font-size:.85rem">No agent report: enter what you know.</p>{% endif %}
+      {% include "includes/field.html" with field=form.ram_mb %}
+      {% include "includes/field.html" with field=form.battery_health_pct %}
+      {% include "includes/field.html" with field=form.has_battery %}
+      {% if agent_report.smart_ok is not None %}<p>SMART: {% if agent_report.smart_ok %}healthy{% else %}<strong style="color:var(--bad)">failing</strong>{% endif %}</p>{% endif %}
+    </div>
+    <div class="card">
+      <p class="muted" style="font-size:.85rem">Grades: <strong>A</strong> like new, 8 GB+ memory, battery 80%+. <strong>B</strong> good, 4 GB+, battery 50%+. <strong>C</strong> works well enough to give away. Leave the grade empty to use the suggestion.</p>
+      <button class="btn btn-primary btn-lg" type="submit" style="width:100%">Save test result</button>
+    </div>
+  </div>
+</div>
+</form>
+{% endblock %}

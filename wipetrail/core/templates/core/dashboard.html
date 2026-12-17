@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Good to see you, {{ user.first_name|default:user.username }}</h1>
+    <p>Every device from pickup to family, with proof at each step.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{% url 'core:batch_create' %}">New pickup</a>
+    <a class="btn btn-primary" href="{% url 'pwa:scan' %}">Scan devices</a>
+  </div>
+</div>
+
+<div class="grid grid-4" style="margin-bottom:1rem">
+  <div class="card stat"><div class="value">{{ total_devices|intcomma }}</div><div class="label">devices tracked</div></div>
+  <div class="card stat"><div class="value">{{ sanitized|intcomma }}</div><div class="label">sanitized and verified</div></div>
+  <div class="card stat"><div class="value">{{ families|intcomma }}</div><div class="label">with families</div></div>
+  <div class="card stat"><div class="value">{{ towns }}</div><div class="label">towns reached</div></div>
+</div>
+
+<h2>Pipeline</h2>
+<div class="pipeline" style="margin-bottom:1.5rem">
+  {% for step in pipeline %}
+  <a class="pipe" data-status="{{ step.status }}" href="{% url 'core:device_list' %}?status={{ step.status }}"><strong>{{ step.count }}</strong><span>{{ step.label }}</span></a>
+  {% endfor %}
+</div>
+
+<div class="split">
+  <div class="card flush">
+    <div class="card-head"><h2>Open batches</h2><a href="{% url 'core:batch_list' %}">All batches →</a></div>
+    {% if open_batches %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Batch</th><th>Donor</th><th>Progress</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for batch in open_batches %}{% with p=batch.progress %}
+        <tr>
+          <td><a href="{{ batch.get_absolute_url }}" class="serial">{{ batch.reference }}</a><br><small>{{ batch.pickup_date|date:"M j, Y" }}</small></td>
+          <td>{{ batch.donor }}</td>
+          <td style="min-width:10rem">
+            <div class="progress" title="{{ p.sanitized }} of {{ p.total }} sanitized"><span style="width:{{ p.sanitized_pct }}%"></span></div>
+            <small>{{ p.sanitized }}/{{ p.total }} sanitized · {{ p.done }} done</small>
+          </td>
+          <td><span class="chip" data-status="{{ batch.status }}">{{ batch.get_status_display }}</span></td>
+        </tr>
+      {% endwith %}{% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty"><strong>No open batches</strong>Create a pickup batch when you collect devices from a donor.</div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    {% if inbox_count %}
+    <div class="card banner warn">
+      <div class="icon">!</div>
+      <div><strong>{{ inbox_count }} wipe log{{ inbox_count|pluralize }} waiting</strong><br>
+      <span class="muted">The agent could not match {{ inbox_count|pluralize:"it,them" }} to a device.</span><br>
+      <a href="{% url 'erasure:inbox' %}">Open the erasure inbox →</a></div>
+    </div>
+    {% endif %}
+    <div class="card">
+      <h2>Latest custody events</h2>
+      {% if events %}
+      <ul class="timeline">
+        {% for e in events %}
+        <li data-kind="{{ e.kind }}">
+          <div class="when">{{ e.occurred_at|naturaltime }}{% if e.station_name %} · {{ e.station_name }}{% elif e.actor_name %} · {{ e.actor_name }}{% endif %}</div>
+          <div><a href="{{ e.device.get_absolute_url }}" class="mono">{{ e.serial_number }}</a> {{ e.summary }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">Nothing yet. Scan a device to start its trail.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

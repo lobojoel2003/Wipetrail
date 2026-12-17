@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ donor }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'core:donor_list' %}">Donors</a></div><h1>{{ donor.name }}</h1>
+  <p>{% if donor.contact_name %}{{ donor.contact_name }}{% endif %}{% if donor.contact_email %} · {{ donor.contact_email }}{% endif %}{% if donor.contact_phone %} · {{ donor.contact_phone }}{% endif %}</p></div>
+  <div class="actions">
+    <a class="btn" href="{% url 'reports:impact' %}?donor={{ donor.pk }}">Impact</a>
+    <a class="btn" href="{% url 'reports:impact_pdf' %}?donor={{ donor.pk }}">Impact report PDF</a>
+    {% if is_coordinator %}<a class="btn" href="{% url 'core:donor_edit' donor.pk %}">Edit</a>{% endif %}
+    <a class="btn btn-primary" href="{% url 'core:batch_create' %}?donor={{ donor.pk }}">New pickup</a>
+  </div>
+</div>
+<div class="grid grid-4" style="margin-bottom:1rem">
+  <div class="card stat"><div class="value">{{ stats.devices }}</div><div class="label">computers donated</div></div>
+  <div class="card stat"><div class="value">{{ stats.sanitized }}</div><div class="label">sanitized</div></div>
+  <div class="card stat"><div class="value">{{ stats.handed_off }}</div><div class="label">with families</div></div>
+  <div class="card stat"><div class="value">{{ stats.towns }}</div><div class="label">towns reached</div></div>
+</div>
+<div class="card flush">
+  <div class="card-head"><h2>Pickups</h2></div>
+  {% if batches %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Batch</th><th>Pickup</th><th class="num">Devices</th><th>Status</th></tr></thead>
+    <tbody>{% for batch in batches %}
+      <tr><td><a class="serial" href="{{ batch.get_absolute_url }}">{{ batch.reference }}</a></td><td>{{ batch.pickup_date|date:"M j, Y" }}<br><small>{{ batch.pickup_site }}</small></td><td class="num">{{ batch.device_count }}</td><td><span class="chip" data-status="{{ batch.status }}">{{ batch.get_status_display }}</span></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="empty"><strong>No pickups yet</strong></div>{% endif %}
+</div>
+{% if donor.address or donor.notes %}<div class="card" style="margin-top:1rem">{% if donor.address %}<p><strong>Address</strong><br>{{ donor.address|linebreaksbr }}</p>{% endif %}{% if donor.notes %}<p>{{ donor.notes|linebreaksbr }}</p>{% endif %}</div>{% endif %}
+{% endblock %}
