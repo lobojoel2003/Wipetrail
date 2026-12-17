@@ -1,0 +1,10 @@
+# /etc/wipetrail/agent.conf: optional. Kernel command line values
+# (wipetrail_server=, wipetrail_token=, wipetrail_station=) override these,
+# and environment variables override both.
+
+WIPETRAIL_SERVER="http://192.168.1.20:8000"
+WIPETRAIL_TOKEN="wts_paste-the-station-token-here"
+WIPETRAIL_STATION="Bench 1"
+
+# Where to look for nwipe logs (space separated).
+# WIPETRAIL_LOG_DIRS="/exported /var/log /tmp /root /mnt /media"

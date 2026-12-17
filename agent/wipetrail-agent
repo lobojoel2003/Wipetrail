@@ -1,0 +1,401 @@
+#!/bin/sh
+# Wipetrail agent: runs on a ShredOS (or any Linux) wipe stick, reports the
+# machine's hardware to Wipetrail when it boots and posts every finished
+# nwipe log over the local network.
+#
+# POSIX sh and busybox only: needs awk, sed, tr, find and curl or wget.
+# Optional: dmidecode (installed memory, serials) and smartctl (drive health).
+#
+# Usage: wipetrail-agent run|once|hello|upload FILE|wrap -- CMD...|hwinfo|config|version
+#
+# Copyright (C) 2026 Wipetrail contributors. AGPL-3.0-or-later.
+
+VERSION="1.0.0"
+set -u
+
+TAB=$(printf '\t')
+
+# --- Configuration ---------------------------------------------------------------
+# Precedence: built-in defaults < config file < kernel command line < environment.
+
+ENV_SERVER="${WIPETRAIL_SERVER:-}"
+ENV_TOKEN="${WIPETRAIL_TOKEN:-}"
+ENV_STATION="${WIPETRAIL_STATION:-}"
+ENV_LOG_DIRS="${WIPETRAIL_LOG_DIRS:-}"
+
+SYSROOT="${WIPETRAIL_SYSROOT:-}"
+CONF_FILE="${WIPETRAIL_CONF:-/etc/wipetrail/agent.conf}"
+STATE_DIR="${WIPETRAIL_STATE_DIR:-/tmp/wipetrail}"
+POLL_SECONDS="${WIPETRAIL_POLL_SECONDS:-15}"
+USE_TOOLS="${WIPETRAIL_USE_TOOLS:-1}"
+HTTP_CLIENT="${WIPETRAIL_HTTP:-}"
+POWEROFF="${WIPETRAIL_POWEROFF:-0}"
+
+WIPETRAIL_SERVER=""
+WIPETRAIL_TOKEN=""
+WIPETRAIL_STATION=""
+WIPETRAIL_LOG_DIRS="/exported /var/log /tmp /root /mnt /media /run/media"
+
+load_config() {
+    if [ -r "$CONF_FILE" ]; then
+        # shellcheck disable=SC1090
+        . "$CONF_FILE"
+    fi
+    if [ -r "$SYSROOT/proc/cmdline" ]; then
+        # shellcheck disable=SC2013 # the command line is a list of words
+        for word in $(cat "$SYSROOT/proc/cmdline"); do
+            case "$word" in
+                wipetrail_server=*) WIPETRAIL_SERVER="${word#*=}" ;;
+                wipetrail_token=*) WIPETRAIL_TOKEN="${word#*=}" ;;
+                wipetrail_station=*) WIPETRAIL_STATION="${word#*=}" ;;
+                wipetrail_poweroff=*) POWEROFF="${word#*=}" ;;
+                wipetrail_logdirs=*) WIPETRAIL_LOG_DIRS=$(printf '%s' "${word#*=}" | tr ':' ' ') ;;
+            esac
+        done
+    fi
+    [ -n "$ENV_SERVER" ] && WIPETRAIL_SERVER="$ENV_SERVER"
+    [ -n "$ENV_TOKEN" ] && WIPETRAIL_TOKEN="$ENV_TOKEN"
+    [ -n "$ENV_STATION" ] && WIPETRAIL_STATION="$ENV_STATION"
+    [ -n "$ENV_LOG_DIRS" ] && WIPETRAIL_LOG_DIRS="$ENV_LOG_DIRS"
+    WIPETRAIL_SERVER="${WIPETRAIL_SERVER%/}"
+    mkdir -p "$STATE_DIR"
+}
+
+say() {
+    printf '[wipetrail %s] %s\n' "$(date '+%H:%M:%S')" "$*"
+}
+
+die() {
+    say "error: $*" >&2
+    exit 1
+}
+
+require_config() {
+    [ -n "$WIPETRAIL_SERVER" ] || die "no server configured (wipetrail_server=http://host:8000 on the kernel command line)"
+    [ -n "$WIPETRAIL_TOKEN" ] || die "no station token configured (wipetrail_token=wts_...)"
+}
+
+# --- JSON helpers --------------------------------------------------------------------
+
+# Escape stdin as the inside of a JSON string. Control characters other than
+# tab and newline are dropped; newlines become \n.
+json_escape() {
+    tr -d '\000-\010\013-\037' |
+        sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/$TAB/\\\\t/g" |
+        awk 'BEGIN { ORS = "" } NR > 1 { printf "\\n" } { printf "%s", $0 }'
+}
+
+jstr() {
+    printf '"%s"' "$(printf '%s' "$1" | json_escape)"
+}
+
+# A number, or null when empty or not numeric.
+jnum() {
+    case "$1" in
+        '' | *[!0-9.]*) printf 'null' ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
+
+trim() {
+    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+
+# --- Hardware facts ------------------------------------------------------------------
+
+have() {
+    [ "$USE_TOOLS" = "1" ] && command -v "$1" >/dev/null 2>&1
+}
+
+dmi() {
+    value=""
+    if [ -r "$SYSROOT/sys/class/dmi/id/$1" ]; then
+        value=$(head -n 1 "$SYSROOT/sys/class/dmi/id/$1" 2>/dev/null | trim)
+    fi
+    if [ -z "$value" ] && [ -n "${2:-}" ] && have dmidecode; then
+        value=$(dmidecode -s "$2" 2>/dev/null | grep -v '^#' | head -n 1 | trim)
+    fi
+    printf '%s' "$value"
+}
+
+system_serial() {
+    serial=$(dmi product_serial system-serial-number)
+    case "$serial" in
+        '' | 'To Be Filled By O.E.M.' | 'Default string' | 'System Serial Number' | 'Not Specified')
+            serial=$(dmi chassis_serial chassis-serial-number)
+            ;;
+    esac
+    printf '%s' "$serial"
+}
+
+system_vendor() {
+    dmi sys_vendor system-manufacturer
+}
+
+system_product() {
+    vendor=$(system_vendor)
+    product=$(dmi product_name system-product-name)
+    version=$(dmi product_version system-version)
+    # Lenovo puts the marketing name (e.g. "ThinkPad T480") in product_version.
+    case "$vendor" in
+        LENOVO | Lenovo) [ -n "$version" ] && product="$version" ;;
+    esac
+    printf '%s' "$product"
+}
+
+ram_mb() {
+    if have dmidecode; then
+        installed=$(dmidecode -t 17 2>/dev/null | awk '
+            /^[[:space:]]*Size: [0-9]+ GB/ { total += $2 * 1024 }
+            /^[[:space:]]*Size: [0-9]+ MB/ { total += $2 }
+            END { if (total > 0) print total }')
+        if [ -n "$installed" ]; then
+            printf '%s' "$installed"
+            return
+        fi
+    fi
+    awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' "$SYSROOT/proc/meminfo" 2>/dev/null
+}
+
+batteries_json() {
+    first=1
+    printf '['
+    for bat in "$SYSROOT"/sys/class/power_supply/BAT*; do
+        [ -d "$bat" ] || continue
+        full=$(cat "$bat/energy_full" 2>/dev/null || cat "$bat/charge_full" 2>/dev/null || true)
+        design=$(cat "$bat/energy_full_design" 2>/dev/null || cat "$bat/charge_full_design" 2>/dev/null || true)
+        cycles=$(cat "$bat/cycle_count" 2>/dev/null || true)
+        health=""
+        if [ -n "$full" ] && [ -n "$design" ] && [ "$design" -gt 0 ] 2>/dev/null; then
+            health=$(awk -v f="$full" -v d="$design" 'BEGIN { printf "%.1f", 100 * f / d }')
+        fi
+        [ "$first" = 1 ] || printf ','
+        first=0
+        printf '{"name":%s,"health_pct":%s,"cycles":%s}' "$(jstr "${bat##*/}")" "$(jnum "$health")" "$(jnum "$cycles")"
+    done
+    printf ']'
+}
+
+disks_json() {
+    first=1
+    printf '['
+    for dev in "$SYSROOT"/sys/block/*; do
+        [ -d "$dev" ] || continue
+        name=${dev##*/}
+        case "$name" in loop* | ram* | zram* | sr* | fd* | md* | dm-* | nbd*) continue ;; esac
+        [ "$(cat "$dev/removable" 2>/dev/null)" = "1" ] && continue
+        model=$(trim 2>/dev/null <"$dev/device/model")
+        serial=$(trim 2>/dev/null <"$dev/device/serial")
+        sectors=$(cat "$dev/size" 2>/dev/null)
+        rotational=$(cat "$dev/queue/rotational" 2>/dev/null)
+        smart=""
+        if have smartctl; then
+            [ -n "$serial" ] || serial=$(smartctl -i "/dev/$name" 2>/dev/null | sed -n 's/^Serial [Nn]umber:[[:space:]]*//p' | head -n 1 | trim)
+            smart=$(smartctl -H "/dev/$name" 2>/dev/null | sed -n 's/.*self-assessment test result:[[:space:]]*//p' | head -n 1 | trim)
+        fi
+        size=""
+        [ -n "$sectors" ] && size=$(awk -v s="$sectors" 'BEGIN { printf "%.0f", s * 512 }')
+        case "$rotational" in 1) rot=true ;; 0) rot=false ;; *) rot=null ;; esac
+        [ "$first" = 1 ] || printf ','
+        first=0
+        printf '{"name":%s,"model":%s,"serial":%s,"size_bytes":%s,"rotational":%s,"smart":%s}' \
+            "$(jstr "$name")" "$(jstr "$model")" "$(jstr "$serial")" "$(jnum "$size")" "$rot" "$(jstr "$smart")"
+    done
+    printf ']'
+}
+
+hwinfo_json() {
+    cpu=$(awk -F: '/^model name/ { print $2; exit }' "$SYSROOT/proc/cpuinfo" 2>/dev/null | trim)
+    cores=$(grep -c '^processor' "$SYSROOT/proc/cpuinfo" 2>/dev/null || true)
+    printf '{"cpu":%s,"cpu_cores":%s,"ram_mb":%s,"chassis_type":%s,"batteries":%s,"disks":%s}' \
+        "$(jstr "$cpu")" "$(jnum "$cores")" "$(jnum "$(ram_mb)")" "$(jstr "$(dmi chassis_type)")" \
+        "$(batteries_json)" "$(disks_json)"
+}
+
+identity_json() {
+    printf '"agent_version":%s,"station":%s,"system_serial":%s,"system_vendor":%s,"system_product":%s' \
+        "$(jstr "$VERSION")" "$(jstr "$WIPETRAIL_STATION")" "$(jstr "$(system_serial)")" \
+        "$(jstr "$(system_vendor)")" "$(jstr "$(system_product)")"
+}
+
+# --- HTTP ------------------------------------------------------------------------------
+
+# post PATH BODY_FILE: sets HTTP_STATUS and writes the response to $STATE_DIR/response.json
+post() {
+    url="$WIPETRAIL_SERVER$1"
+    out="$STATE_DIR/response.json"
+    err="$STATE_DIR/http.err"
+    : >"$out"
+    client="$HTTP_CLIENT"
+    if [ -z "$client" ]; then
+        if command -v curl >/dev/null 2>&1; then client=curl; else client=wget; fi
+    fi
+    if [ "$client" = curl ]; then
+        HTTP_STATUS=$(curl -sS -o "$out" -w '%{http_code}' --max-time 120 --retry 2 \
+            -H "Authorization: Bearer $WIPETRAIL_TOKEN" -H "Content-Type: application/json" \
+            -H "User-Agent: wipetrail-agent/$VERSION" --data-binary "@$2" "$url" 2>"$err") || HTTP_STATUS=000
+    else
+        if wget -q -O "$out" -T 120 --header "Authorization: Bearer $WIPETRAIL_TOKEN" \
+            --header "Content-Type: application/json" -U "wipetrail-agent/$VERSION" \
+            --post-file "$2" "$url" 2>"$err"; then
+            HTTP_STATUS=200
+        else
+            HTTP_STATUS=$(sed -n 's/.*HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "$err" | head -n 1)
+            [ -n "$HTTP_STATUS" ] || HTTP_STATUS=000
+        fi
+    fi
+}
+
+response_field() {
+    sed -n "s/.*\"$1\": *\"\\([^\"]*\\)\".*/\\1/p" "$STATE_DIR/response.json" | head -n 1
+}
+
+# --- Commands --------------------------------------------------------------------------
+
+cmd_hello() {
+    body="$STATE_DIR/hello.json"
+    { printf '{'; identity_json; printf ',"hardware":'; hwinfo_json; printf '}'; } >"$body"
+    post /api/v1/agent/hello "$body"
+    case "$HTTP_STATUS" in
+        200) say "$(response_field message)"; return 0 ;;
+        401) say "the server rejected this station's token"; return 2 ;;
+        000) say "cannot reach $WIPETRAIL_SERVER ($(head -n 1 "$STATE_DIR/http.err" 2>/dev/null))"; return 1 ;;
+        *) say "check-in failed with HTTP $HTTP_STATUS"; return 1 ;;
+    esac
+}
+
+# Upload one finished log. Returns 0 when done with the file (accepted or
+# permanently rejected), 1 to retry later.
+cmd_upload() {
+    file="$1"
+    [ -r "$file" ] || die "cannot read $file"
+    body="$STATE_DIR/report.json"
+    {
+        printf '{'
+        identity_json
+        printf ',"log_name":%s,"hardware":' "$(jstr "${file##*/}")"
+        hwinfo_json
+        printf ',"log":"'
+        json_escape <"$file"
+        printf '"}'
+    } >"$body"
+    post /api/v1/agent/reports "$body"
+    case "$HTTP_STATUS" in
+        200 | 201) say "$(response_field message)"; return 0 ;;
+        422) say "the server could not read ${file##*/}: $(response_field detail)"; return 0 ;;
+        401) say "the server rejected this station's token"; return 1 ;;
+        000) say "cannot reach $WIPETRAIL_SERVER; will retry"; return 1 ;;
+        *) say "upload of ${file##*/} failed with HTTP $HTTP_STATUS; will retry"; return 1 ;;
+    esac
+}
+
+find_logs() {
+    for dir in $WIPETRAIL_LOG_DIRS; do
+        [ -d "$SYSROOT$dir" ] || continue
+        find "$SYSROOT$dir" -maxdepth 3 -type f \( -name 'nwipe*.txt' -o -name 'nwipe*.log' -o -name 'nwipe_log*' \) 2>/dev/null
+    done | sort -u
+}
+
+# Upload every log that gained a finished run since it was last sent.
+upload_pending() {
+    sent="$STATE_DIR/sent"
+    touch "$sent"
+    status=0
+    list="$STATE_DIR/logs"
+    find_logs >"$list"
+    while IFS= read -r file <&3; do
+        runs=$(grep -c 'Total Throughput' "$file" 2>/dev/null || true)
+        [ "${runs:-0}" -gt 0 ] || continue
+        done_runs=$(awk -F "$TAB" -v f="$file" '$1 == f { n = $2 } END { print n + 0 }' "$sent")
+        [ "$runs" -gt "$done_runs" ] || continue
+        sleep "${WIPETRAIL_SETTLE_SECONDS:-2}"
+        if cmd_upload "$file"; then
+            printf '%s\t%s\n' "$file" "$runs" >>"$sent"
+        else
+            status=1
+        fi
+    done 3<"$list"
+    return $status
+}
+
+cmd_once() {
+    require_config
+    cmd_hello || true
+    upload_pending
+}
+
+cmd_run() {
+    require_config
+    say "agent $VERSION reporting to $WIPETRAIL_SERVER as ${WIPETRAIL_STATION:-this station}"
+    delay=5
+    until cmd_hello; do
+        sleep "$delay"
+        [ "$delay" -lt 60 ] && delay=$((delay * 2))
+    done
+    while :; do
+        upload_pending || true
+        sleep "$POLL_SECONDS"
+    done
+}
+
+# Run nwipe (or any command), then upload its log before powering off.
+cmd_wrap() {
+    require_config
+    cmd_hello || true
+    "$@"
+    rc=$?
+    attempts=0
+    until upload_pending; do
+        attempts=$((attempts + 1))
+        [ "$attempts" -ge 20 ] && { say "giving up: logs stay on the stick for a manual upload"; break; }
+        sleep 15
+    done
+    if [ "$POWEROFF" = "1" ]; then
+        say "powering off"
+        poweroff
+    fi
+    return $rc
+}
+
+cmd_config() {
+    printf 'server=%s\nstation=%s\ntoken=%s\nlog_dirs=%s\nstate_dir=%s\n' \
+        "$WIPETRAIL_SERVER" "$WIPETRAIL_STATION" "$(printf '%s' "$WIPETRAIL_TOKEN" | cut -c1-12)…" \
+        "$WIPETRAIL_LOG_DIRS" "$STATE_DIR"
+}
+
+usage() {
+    cat <<EOF
+wipetrail-agent $VERSION
+
+  run            check in, then upload each finished nwipe log (daemon)
+  once           check in and upload pending logs, then exit
+  hello          check in only
+  upload FILE    upload one nwipe log
+  wrap -- CMD    run CMD (e.g. nwipe), then upload its log before exiting
+  hwinfo         print the hardware report as JSON
+  config         print the effective configuration
+  version        print the version
+EOF
+}
+
+main() {
+    command="${1:-help}"
+    [ $# -gt 0 ] && shift
+    case "$command" in
+        version | --version) echo "$VERSION"; return 0 ;;
+        help | -h | --help) usage; return 0 ;;
+    esac
+    load_config
+    case "$command" in
+        run) cmd_run ;;
+        once) cmd_once ;;
+        hello) require_config; cmd_hello ;;
+        upload) require_config; [ $# -ge 1 ] || die "upload needs a file"; cmd_upload "$1" ;;
+        wrap) [ "${1:-}" = "--" ] && shift; [ $# -ge 1 ] || die "wrap needs a command"; cmd_wrap "$@" ;;
+        hwinfo) printf '{'; identity_json; printf ',"hardware":'; hwinfo_json; printf '}\n' ;;
+        config) cmd_config ;;
+        *) usage; return 64 ;;
+    esac
+}
+
+main "$@"
