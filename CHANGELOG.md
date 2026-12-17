@@ -51,7 +51,7 @@ The first release: the complete pipeline from donor pickup to signed certificate
 - Docker image for amd64 and arm64 with build number, commit and date stamped in; Docker Compose setup;
   health and version endpoints; Technician and Coordinator roles; strict security headers.
 - CI (lint, tests on Python 3.12 and 3.13 with PostgreSQL, deploy checks, Docker smoke test, packaging),
-  CodeQL, Dependabot, and a tag-driven release workflow.
+  CodeQL, Dependabot, and a release workflow that tags and publishes each new version merged to `main`.
 
 [Unreleased]: https://github.com/lobojoel2003/Wipetrail/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/lobojoel2003/Wipetrail/releases/tag/v1.0.0

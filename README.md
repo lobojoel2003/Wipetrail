@@ -262,7 +262,7 @@ Please report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
 
 Wipetrail follows [Semantic Versioning](https://semver.org). The version lives in
 [`wipetrail/__init__.py`](wipetrail/__init__.py) (and the agent's `VERSION`), changes are recorded in
-[CHANGELOG.md](CHANGELOG.md), and each release is a `vX.Y.Z` tag.
+[CHANGELOG.md](CHANGELOG.md), and each release is a `vX.Y.Z` tag. Bumping the version on `main` releases it.
 
 Every build is stamped with its **build number** (the CI run number), commit and build date. The footer of
 every page and `GET /api/v1/version` report it, e.g. `v1.0.0 · build 42 · 3f2c1ab`.
@@ -271,7 +271,7 @@ every page and `GET /api/v1/version` report it, e.g. `v1.0.0 · build 42 · 3f2c
 | --- | --- | --- |
 | [CI](.github/workflows/ci.yml) | push, pull request | Ruff, ShellCheck, version check, tests on Python 3.12 and 3.13 with PostgreSQL (including the agent under dash and busybox), `check --deploy`, Docker build and smoke test, wheel and agent bundle; pushes `ghcr.io/…/wipetrail:edge` from `main` |
 | [CodeQL](.github/workflows/codeql.yml) | push, pull request, weekly | Code scanning for Python, JavaScript and workflows |
-| [Release](.github/workflows/release.yml) | tag `v*.*.*` | Checks the tag against the code and changelog, runs CI, builds the wheel, sdist, agent bundle, sample certificate and checksums, publishes multi-arch images (`X.Y.Z`, `X.Y`, `X`, `latest`) with build provenance, and creates the GitHub release |
+| [Release](.github/workflows/release.yml) | a new version on `main`, or a `vX.Y.Z` tag | Tags the version, checks it against the code and changelog, runs CI, builds the wheel, sdist, agent bundle, sample certificate and checksums, publishes multi-arch images (`X.Y.Z`, `X.Y`, `X`, `latest`) with build provenance, and creates the GitHub release |
 
 How to cut a release: [docs/releasing.md](docs/releasing.md).
 

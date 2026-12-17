@@ -59,13 +59,14 @@ gh attestation verify oci://ghcr.io/lobojoel2003/wipetrail:1.0.0 --owner lobojoe
    python scripts/check_version.py vX.Y.Z
    ```
 
-4. Commit, then tag and push:
+4. Merge to `main`. When the **Release** workflow sees a version on `main` that has no tag yet, it tags that
+   commit `vX.Y.Z` (as the commit's author) and releases it. Pushing the tag yourself works too:
 
    ```bash
-   git tag -a vX.Y.Z -m "Wipetrail X.Y.Z" && git push origin main vX.Y.Z
+   git tag -a vX.Y.Z -m "Wipetrail X.Y.Z" && git push origin vX.Y.Z
    ```
 
-The **Release** workflow then verifies the tag, runs the full CI, and publishes:
+Either way, the **Release** workflow checks the version against the code and changelog, runs the full CI, and publishes:
 
 - the GitHub release, with notes taken from the changelog section;
 - `wipetrail-X.Y.Z-py3-none-any.whl` and `wipetrail-X.Y.Z.tar.gz`;

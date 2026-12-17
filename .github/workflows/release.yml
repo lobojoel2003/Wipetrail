@@ -1,48 +1,90 @@
 name: Release
 
-# Push a tag like v1.2.3 (matching wipetrail/__init__.py and a CHANGELOG
-# section) to test, build, publish the Docker image and create the release.
+# Two ways to release:
+#   1. Merge a commit to main whose version (wipetrail/__init__.py) has no tag
+#      yet and has a CHANGELOG section: this workflow tags it vX.Y.Z and releases.
+#   2. Push a vX.Y.Z tag yourself.
+# Either way it tests, builds, publishes the Docker image and creates the release.
 on:
   push:
+    branches: [main]
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to release (e.g. v1.0.0)
+        description: Existing tag to release again (e.g. v1.0.0)
         required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event.inputs.tag || github.ref_name }}
   IMAGE: ghcr.io/${{ github.repository_owner }}/wipetrail
 
 jobs:
-  verify:
-    name: Verify version
+  prepare:
+    name: Decide and tag
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      prerelease: ${{ steps.version.outputs.prerelease }}
+      release: ${{ steps.decide.outputs.release }}
+      tag: ${{ steps.decide.outputs.tag }}
+      version: ${{ steps.decide.outputs.version }}
+      prerelease: ${{ steps.decide.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
-      - run: python3 scripts/check_version.py "$TAG"
-      - id: version
+          fetch-depth: 0
+      - id: decide
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          version="${TAG#v}"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          case "$version" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$INPUT_TAG"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="v$(python3 -c 'import wipetrail; print(wipetrail.__version__)')"
+          fi
+          version="${tag#v}"
+          release=true
+          if [ "$GITHUB_REF_TYPE" = "branch" ] && git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag is already released; nothing to do."
+            release=false
+          fi
+          case "$version" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "release=$release"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+      - name: Version, agent and changelog agree with the tag
+        if: steps.decide.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then git checkout -q "refs/tags/$TAG"; fi
+          python3 scripts/check_version.py "$TAG"
+      - name: Tag the release commit
+        if: steps.decide.outputs.release == 'true' && github.ref_type == 'branch'
+        env:
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: |
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          git tag -a "$TAG" -m "Wipetrail ${TAG#v}" -m "See CHANGELOG.md."
+          git push origin "refs/tags/$TAG"
 
   ci:
     name: CI
-    needs: verify
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -50,7 +92,7 @@ jobs:
 
   artifacts:
     name: Build artifacts
-    needs: [verify, ci]
+    needs: [prepare, ci]
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -64,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.tag }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -74,7 +116,9 @@ jobs:
       - name: Python sdist and wheel
         run: python -m build
       - name: ShredOS agent bundle
-        run: sh scripts/package-agent.sh "${{ needs.verify.outputs.version }}" dist
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: sh scripts/package-agent.sh "$VERSION" dist
       - name: Sample certificate and impact report from the demo data
         env:
           DJANGO_DEBUG: "true"
@@ -105,7 +149,7 @@ jobs:
 
   docker:
     name: Docker image (amd64 + arm64)
-    needs: [verify, ci]
+    needs: [prepare, ci]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -115,7 +159,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.tag }}
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -128,10 +172,10 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=semver,pattern={{version}},value=${{ env.TAG }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }},enable=${{ needs.verify.outputs.prerelease == 'false' }}
-            type=semver,pattern={{major}},value=${{ env.TAG }},enable=${{ needs.verify.outputs.prerelease == 'false' }}
-            type=raw,value=latest,enable=${{ needs.verify.outputs.prerelease == 'false' }}
+            type=semver,pattern={{version}},value=${{ needs.prepare.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.prepare.outputs.tag }},enable=${{ needs.prepare.outputs.prerelease == 'false' }}
+            type=semver,pattern={{major}},value=${{ needs.prepare.outputs.tag }},enable=${{ needs.prepare.outputs.prerelease == 'false' }}
+            type=raw,value=latest,enable=${{ needs.prepare.outputs.prerelease == 'false' }}
       - id: build
         uses: docker/build-push-action@v6
         with:
@@ -141,7 +185,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            WIPETRAIL_VERSION=${{ needs.verify.outputs.version }}
+            WIPETRAIL_VERSION=${{ needs.prepare.outputs.version }}
             WIPETRAIL_BUILD_NUMBER=${{ github.run_number }}
             WIPETRAIL_GIT_SHA=${{ github.sha }}
             WIPETRAIL_BUILD_DATE=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
@@ -155,21 +199,24 @@ jobs:
 
   publish:
     name: GitHub release
-    needs: [verify, artifacts, docker]
+    needs: [prepare, artifacts, docker]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.tag }}
       - uses: actions/download-artifact@v4
         with:
           name: release-dist
           path: dist
       - name: Release notes
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
-          version="${{ needs.verify.outputs.version }}"
+          version="$VERSION"
           {
             python3 scripts/changelog.py "$version"
             echo
@@ -179,7 +226,7 @@ jobs:
             echo "docker pull $IMAGE:$version"
             echo '```'
             echo
-            echo "Images for linux/amd64 and linux/arm64 with build provenance. Build ${{ github.run_number }} from \`${GITHUB_SHA:0:7}\`."
+            echo "Images for linux/amd64 and linux/arm64 with build provenance. Build $RUN_NUMBER from \`${GITHUB_SHA:0:7}\`."
             echo
             echo "## Assets"
             echo
@@ -192,9 +239,11 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         run: |
           flags=""
-          [ "${{ needs.verify.outputs.prerelease }}" = "true" ] && flags="--prerelease"
+          if [ "$PRERELEASE" = "true" ]; then flags="--prerelease"; fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --notes-file notes.md
